@@ -23,6 +23,7 @@ export function mountGamePick(root, nav) {
       <button class="pick" type="button" data-card="werewolf"><span class="emoji">🐺</span>${T.cards.werewolf}</button>
       <div class="pick-head">${g.otherHeading}</div>
       <button class="pick" type="button" data-link="${g.islandUrl}"><span class="emoji">🏝</span>${g.island}</button>
+      <button class="pick" type="button" data-link="kaze/index.html"><span class="emoji">🍃</span>${g.kaze}</button>
     </div>
     <div class="pick-vs hidden">
       <div class="opt-title"></div>

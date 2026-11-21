@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>かぜのえほん だい7しょう</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#fbf3dc;display:flex;align-items:center;justify-content:center}canvas{display:block}</style>
+</head><body>
+<script>
+/* ===== kaze-kit v1.1 ―『かぜのえほん』きょうつうキット（この中は かえないでください） ===== */
+window.KAZE=(()=>{
+'use strict';
+const PAL={sky:'#9fd8ff',paper:'#fbf3dc',ink:'#3a3350',tunic:'#3d74d9',scarf:'#e0483e',skin:'#f4cfa6',hair:'#6b4226',
+  boots:'#5a3b22',gold:'#f2d04b',pipi:'#ffffff',pipiLine:'#6ec3ff',grass:'#62b856',danger:'#ff4d6a',shard:'#fff07a'};
+const FONT='"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif';
+const keys={},st={x:0,y:0};let pa=false,pb=false,talk=null,done=false,clearing=false,touchOn=false,AC=null,ui=null,labA='けん',labB='ピピ';
+const MAP={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',KeyW:'u',KeyS:'d',KeyA:'l',KeyD:'r'};
+function audio(){if(AC)return;try{const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}catch(e){}}
+function tone(f,d,type,v,delay){if(!AC)return;try{const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';
+  o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v||0.05,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+0.03);}catch(e){}}
+const SND={a:[[760,.08]],hit:[[240,.1,'sawtooth']],hurt:[[170,.25,'sawtooth']],ok:[[520,.05],[620,.05]],pipi:[[900,.06,'triangle'],[1200,.08,'triangle']],
+  get:[[523,.18],[659,.18],[784,.18],[1047,.3]],open:[[660,.12,'triangle'],[523,.12,'triangle'],[784,.12,'triangle'],[988,.2,'triangle']]};
+function beep(name){const s=SND[name];if(!s)return;s.forEach((n,i)=>tone(n[0],n[1],n[2],0.05,i*0.11));}
+document.addEventListener('keydown',e=>{audio();const m=MAP[e.code];if(m){keys[m]=1;e.preventDefault();return;}if(e.repeat)return;
+  if(e.code==='KeyZ'||e.code==='Space'||e.code==='Enter'){pa=true;e.preventDefault();}else if(e.code==='KeyX'){pb=true;e.preventDefault();}});
+document.addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=0;});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
+document.addEventListener('pointerdown',()=>{audio();try{window.focus();}catch(e){}});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+function el(css,txt,par){const d=document.createElement('div');d.style.cssText=css;if(txt)d.innerHTML=txt;(par||document.body).appendChild(d);return d;}
+function ready(fn){if(document.body)fn();else document.addEventListener('DOMContentLoaded',fn);}
+function build(){
+  if(ui)return;ui={};
+  const b=document.body.style;b.touchAction='none';b.userSelect='none';b.webkitUserSelect='none';b.webkitTouchCallout='none';
+  ui.msg=el('position:fixed;left:50%;bottom:5%;transform:translateX(-50%);width:min(620px,88%);z-index:90;background:rgba(18,22,40,.93);border:2px solid '+PAL.gold+
+    ';border-radius:14px;padding:14px 18px 20px;box-sizing:border-box;color:#fff;font:700 17px/1.6 '+FONT+';text-align:center;display:none');
+  ui.msg.addEventListener('pointerdown',()=>{pa=true;});
+  ui.pad=el('position:fixed;left:20px;bottom:20px;width:140px;height:140px;border-radius:50%;background:rgba(58,51,80,.22);border:2px solid rgba(255,255,255,.7);z-index:80;display:none;opacity:.8');
+  ui.knob=el('position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.8)','',ui.pad);
+  const btn='position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.7);color:#fff;font:700 14px/1.2 '+FONT+';display:none;align-items:center;justify-content:center;text-align:center;z-index:80;opacity:.8;';
+  ui.A=el(btn+'right:20px;bottom:44px;width:92px;height:92px;background:rgba(224,72,62,.75)');
+  ui.B=el(btn+'right:122px;bottom:16px;width:74px;height:74px;background:rgba(61,116,217,.75)');
+  setLabels();
+  let id=null;
+  const set=e=>{const r=ui.pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,d=Math.hypot(dx,dy)||1,m=Math.min(d,42);
+    ui.knob.style.transform='translate('+dx/d*m+'px,'+dy/d*m+'px)';if(d<12){st.x=st.y=0;}else{const k=Math.min(1,d/38);st.x=dx/d*k;st.y=dy/d*k;}};
+  const end=()=>{id=null;st.x=st.y=0;ui.knob.style.transform='';};
+  ui.pad.addEventListener('pointerdown',e=>{id=e.pointerId;try{ui.pad.setPointerCapture(id);}catch(_){}set(e);e.preventDefault();});
+  ui.pad.addEventListener('pointermove',e=>{if(e.pointerId===id){set(e);e.preventDefault();}});
+  ui.pad.addEventListener('pointerup',end);ui.pad.addEventListener('pointercancel',end);
+  ui.A.addEventListener('pointerdown',e=>{pa=true;e.preventDefault();});ui.B.addEventListener('pointerdown',e=>{pb=true;e.preventDefault();});
+  const on=()=>{if(touchOn)return;touchOn=true;ui.msg.style.bottom='176px';ui.pad.style.display='block';ui.A.style.display=ui.B.style.display='flex';window.dispatchEvent(new Event('resize'));};
+  window.addEventListener('touchstart',on,{passive:true});
+  if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)on();
+}
+function setLabels(){if(!ui)return;ui.A.innerHTML='A<br>'+labA;ui.B.innerHTML='B<br>'+labB;}
+function showTalk(){ui.msg.innerHTML=talk.lines[talk.i]+'<span style="position:absolute;right:14px;bottom:4px;color:'+PAL.gold+';font-size:12px">▼</span>';ui.msg.style.display='block';}
+/* say(['1ぎょうめ','2ページめ'], おわったときの関数)。Aで つぎへ。はなしている あいだ input() は うごきを かえしません */
+function say(lines,cb){build();talk={lines:[].concat(lines),i:0,cb:cb||null,at:performance.now()};showTalk();}
+function next(){if(performance.now()-talk.at<250)return;beep('ok');talk.i++;talk.at=performance.now();
+  if(talk.i<talk.lines.length){showTalk();return;}ui.msg.style.display='none';const cb=talk.cb;talk=null;if(cb)cb();}
+/* まいフレーム 1かい よぶ。{x,y,a,b}  x,y は -1〜1、a,b は おした しゅんかん だけ true */
+function input(){
+  let x=(keys.r?1:0)-(keys.l?1:0)+st.x,y=(keys.d?1:0)-(keys.u?1:0)+st.y;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n;}
+  const o={x,y,a:pa,b:pb};pa=pb=false;
+  if(talk){if(o.a)next();return {x:0,y:0,a:false,b:false};}
+  if(done)return {x:0,y:0,a:false,b:false};
+  return o;
+}
+/* しょうを クリアしたら 1かい だけ よぶ。id は 'ch1'〜'ch10' */
+function clear(id){if(done||clearing)return;clearing=true;beep('get');
+  let inBook=false;try{inBook=!!(window.parent&&window.parent!==window);}catch(e){}
+  say([id==='ch10'?'かぜのすずが、そらいっぱいに なりひびいた！':'かぜのすずの かけらを てにいれた！'],()=>{done=true;
+    try{if(inBook)window.parent.postMessage({type:'chapter-clear',id:id},'*');}catch(e){}
+    el('position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;background:rgba(251,243,220,.9);color:'+PAL.ink+';font:700 28px '+FONT,inBook?'ページを めくるよ…':'この しょうは クリア！');});}
+/* 2D：canvas を がめんに あわせる。もどりち begin() を まいフレーム さいしょに よぶ */
+function fit2D(cv,W,H){
+  build();const ctx=cv.getContext('2d');let S=1;
+  const f=()=>{const vw=innerWidth,vh=innerHeight,res=(touchOn&&vh>vw)?180:0,sc=Math.max(.2,Math.min(vw/W,(vh-res)/H)),cw=Math.floor(W*sc);
+    cv.style.width=cw+'px';cv.style.height=Math.floor(H*sc)+'px';S=Math.max(1,Math.min(4,Math.ceil(cw*(devicePixelRatio||1)/W)));cv.width=W*S;cv.height=H*S;};
+  addEventListener('resize',f);f();
+  return {ctx,begin(){ctx.setTransform(S,0,0,S,0,0);}};
+}
+function rr(c,x,y,w,h,r,fill){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fillStyle=fill;c.fill();}
+/* 2Dの ミナト。(x,y) は からだの ちゅうしん。たかさ やく 28px。face:'up'|'down'|'left'|'right'。o={moving, swing:0〜1, alpha} */
+function minato2D(c,x,y,face,t,o){
+  o=o||{};c.save();c.translate(Math.round(x),Math.round(y));c.globalAlpha=o.alpha==null?1:o.alpha;
+  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(0,12,9,3.5,0,0,6.3);c.fill();
+  const s=o.moving?Math.sin(t*14):0,sw=o.swing?Math.sin(o.swing*Math.PI):0,d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[face]||[0,1];
+  const sword=()=>{if(!sw)return;c.save();c.rotate(Math.atan2(d[1],d[0]));const L=10+16*sw;c.fillStyle=PAL.gold;c.fillRect(7,-3.5,3,7);c.fillStyle='#eef3f8';c.fillRect(10,-2,L,4);
+    c.beginPath();c.moveTo(10+L,-2);c.lineTo(14+L,0);c.lineTo(10+L,2);c.fill();c.restore();};
+  if(face==='up')sword();
+  c.fillStyle=PAL.boots;c.fillRect(-6,7,4,5+(s>.3?-2:0));c.fillRect(2,7,4,5+(s<-.3?-2:0));
+  rr(c,-8,-3,16,12,3,PAL.tunic);c.fillStyle=PAL.gold;c.fillRect(-8,4,16,2);
+  c.fillStyle=PAL.skin;c.fillRect(-10,-1+s,3,6);c.fillRect(7,-1-s,3,6);
+  c.fillStyle=PAL.scarf;c.fillRect(-7,-5,14,4);if(face==='left')c.fillRect(5,-4,5,3);else if(face==='right')c.fillRect(-10,-4,5,3);else if(face==='up')c.fillRect(-2,-3,4,7);
+  rr(c,-7,-15,14,11,4,PAL.skin);
+  if(face==='up')rr(c,-7,-16,14,11,4,PAL.hair);
+  else{rr(c,-7,-16,14,6,3,PAL.hair);c.fillStyle=PAL.hair;if(face==='left')c.fillRect(3,-13,4,7);else if(face==='right')c.fillRect(-7,-13,4,7);else{c.fillRect(-7,-13,2,5);c.fillRect(5,-13,2,5);}
+    c.fillStyle='#22202a';if(face==='down'){c.fillRect(-4,-9,2,3);c.fillRect(2,-9,2,3);}else if(face==='left')c.fillRect(-5,-9,2,3);else c.fillRect(3,-9,2,3);}
+  if(face!=='up')sword();c.restore();
+}
+/* 2Dの ピピ（かみひこうき）。dir: 1=みぎむき, -1=ひだりむき。はば やく 22px */
+function pipi2D(c,x,y,t,dir){
+  c.save();c.translate(Math.round(x),Math.round(y+Math.sin(t*4)*2));c.scale(dir<0?-1:1,1);
+  c.fillStyle='rgba(0,0,0,.15)';c.beginPath();c.ellipse(0,16,7,2,0,0,6.3);c.fill();
+  c.fillStyle=PAL.pipi;c.strokeStyle=PAL.pipiLine;c.lineWidth=1.5;c.lineJoin='round';
+  c.beginPath();c.moveTo(12,0);c.lineTo(-10,-7);c.lineTo(-5,0);c.lineTo(-10,6);c.closePath();c.fill();c.stroke();
+  c.beginPath();c.moveTo(12,0);c.lineTo(-5,0);c.stroke();c.fillStyle=PAL.ink;c.fillRect(3,-3,2,2);c.restore();
+}
+/* 3Dの ミナト。たかさ やく 1.8、あしもとが y=0、まえは +z。もどりち {g, update(walkT, moving, swing0〜1)} */
+function minato3D(T){
+  const g=new T.Group(),M=h=>new T.MeshLambertMaterial({color:h}),bx=(w,h,d,c,x,y,z,p)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=true;(p||g).add(m);return m;};
+  const lL=bx(.22,.46,.24,PAL.boots,-.16,.23,0),lR=bx(.22,.46,.24,PAL.boots,.16,.23,0);
+  bx(.66,.6,.42,PAL.tunic,0,.76,0);bx(.68,.1,.44,PAL.gold,0,.52,0);bx(.7,.16,.46,PAL.scarf,0,1.08,0);bx(.56,.5,.5,PAL.skin,0,1.4,0);
+  bx(.6,.2,.56,PAL.hair,0,1.7,-.01);bx(.6,.4,.14,PAL.hair,0,1.5,-.24);bx(.08,.12,.04,'#22202a',-.13,1.42,.26);bx(.08,.12,.04,'#22202a',.13,1.42,.26);
+  const aL=bx(.18,.5,.2,PAL.skin,-.44,.8,0),aR=bx(.18,.5,.2,PAL.skin,.44,.8,0),sw=new T.Group();sw.position.set(.44,.95,.1);g.add(sw);
+  bx(.09,.05,1.15,'#eef3f8',0,0,.75,sw);bx(.34,.08,.1,PAL.gold,0,0,.18,sw);
+  return {g,update(w,moving,swing){const s=moving?Math.sin(w*13):0;lL.position.z=s*.2;lR.position.z=-s*.2;aL.position.z=-s*.16;
+    if(swing>0){sw.rotation.set(.05,1.5-swing*3,0);aR.position.z=.15;}else{sw.rotation.set(-1.25,0,0);aR.position.z=s*.16;}}};
+}
+/* 3Dの ピピ。ながさ やく 1.0、まえは +z */
+function pipi3D(T){
+  const g=new T.Group(),geo=new T.BufferGeometry(),v=[0,0,.6,0,0,-.4,-.42,.06,-.4, 0,0,.6,.42,.06,-.4,0,0,-.4, 0,0,.6,0,-.2,-.4,0,0,-.4];
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(v),3));geo.computeVertexNormals();
+  const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:PAL.pipi,side:T.DoubleSide,emissive:0x555555}));m.castShadow=true;g.add(m);
+  for(const s of [-1,1]){const e=new T.Mesh(new T.BoxGeometry(.05,.03,.05),new T.MeshBasicMaterial({color:PAL.ink}));e.position.set(s*.07,.03,.25);g.add(e);}
+  g.add(new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0x2f8fe0})));
+  return g;
+}
+ready(build);
+const KAZE={PAL,FONT,get touch(){return touchOn;},input,say,clear,beep,fit2D,minato2D,pipi2D,minato3D,pipi3D,
+  labels(a,b){labA=a;labB=b;setLabels();},get talking(){return !!talk;},get done(){return done;}};
+return KAZE;
+})();
+/* ===== kaze-kit ここまで ===== */
+</script>
+<canvas id="cv" style="position:fixed;inset:0;width:100%;height:100%"></canvas>
+<script src="three.min.js"></script>
+<script>
+/* ---- だい7しょう「ゆきやま」（3D） ---- */
+const CH='ch7';
+const T=THREE,renderer=new T.WebGLRenderer({canvas:document.getElementById('cv'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;
+
+const scene=new T.Scene();
+scene.background=new T.Color('#cfe9ff');
+const fog=new T.FogExp2(0xd9eeff,0.032);
+scene.fog=fog;
+
+const camera=new T.PerspectiveCamera(44,1,0.5,180);
+function fit(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+addEventListener('resize',fit);fit();
+
+scene.add(new T.HemisphereLight(0xeef8ff,0x7ca2bf,0.6));
+const sun=new T.DirectionalLight(0xfff6e5,0.6);
+sun.position.set(16,28,12);
+sun.castShadow=true;
+sun.shadow.mapSize.set(512,512);
+sun.shadow.camera.left=sun.shadow.camera.bottom=-30;
+sun.shadow.camera.right=sun.shadow.camera.top=30;
+scene.add(sun);
+
+KAZE.labels('ブレーキ','ピピ');
+
+/* ===== HUD ===== */
+const hud=document.createElement('div');
+hud.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:14px;background:rgba(58,51,80,.78);color:#fff;border:2px solid '+KAZE.PAL.gold+';border-radius:999px;padding:6px 16px;font:700 14px '+KAZE.FONT+';pointer-events:none;white-space:nowrap;';
+document.body.appendChild(hud);
+const elHearts=document.createElement('span');
+const elStage=document.createElement('span');
+const elGuide=document.createElement('span');
+elGuide.style.color=KAZE.PAL.gold;
+hud.append(elHearts,elStage,elGuide);
+
+function updateHud(){
+  let hs='';for(let i=0;i<4;i++)hs+=i<me.hp?'♥':'♡';
+  elHearts.innerHTML='<span style="color:'+KAZE.PAL.danger+';letter-spacing:2px">'+hs+'</span>';
+  if(phase==='clearing')elStage.textContent='ふもとの ひろば';
+  else elStage.textContent='さか '+(slopeIdx+1)+'/3';
+  elGuide.textContent=guideTimer>0?'ピピ ひかり中！':'B：ピピ';
+}
+
+/* ===== ゆきやま コースせいせい（3つの さか + ふもと） ===== */
+// Safe center line X(z)
+function safeX(z){
+  if(z>-14||z<-790)return 0;
+  return Math.sin(z*0.045)*4.2+Math.sin(z*0.021)*2.1;
+}
+
+// Ground plane (long snowy mountain)
+const snowMat=new T.MeshLambertMaterial({color:'#dbeaf8'});
+const ground=new T.Mesh(new T.PlaneGeometry(34,900),snowMat);
+ground.rotation.x=-Math.PI/2;
+ground.position.set(0,0,-420);
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Side snow banks (visual boundaries)
+const bankMat=new T.MeshLambertMaterial({color:'#a9c9e6'});
+for(const sx of [-13.5,13.5]){
+  const bank=new T.Mesh(new T.BoxGeometry(6,3.2,900),bankMat);
+  bank.position.set(sx,1.6,-420);
+  scene.add(bank);
+}
+
+// Guide light dots along safe path (glow when Pipi B is active!)
+const guideDots=[];
+const dotGeo=new T.OctahedronGeometry(0.32,0);
+const dotMat=new T.MeshBasicMaterial({color:KAZE.PAL.gold,transparent:true,opacity:0.12});
+for(let z=-12;z>=-800;z-=8){
+  const m=new T.Mesh(dotGeo,dotMat);
+  m.position.set(safeX(z),0.55,z);
+  scene.add(m);
+  guideDots.push(m);
+}
+
+// Checkpoint Arches & Goal Ice Arch
+const CP_Z=[0,-270,-540];   /* まとめやく しゅうせい：コースを 3ばいの ながさに */
+function addArch(z,col,isGoal){
+  const g=new T.Group();
+  const mat=new T.MeshLambertMaterial({color:col,emissive:isGoal?0x225577:0x221808});
+  const pL=new T.Mesh(new T.BoxGeometry(1.1,5.2,1.1),mat);pL.position.set(-7.5,2.6,0);
+  const pR=new T.Mesh(new T.BoxGeometry(1.1,5.2,1.1),mat);pR.position.set(7.5,2.6,0);
+  const top=new T.Mesh(new T.BoxGeometry(16.2,1.1,1.3),mat);top.position.set(0,5.2,0);
+  g.add(pL,pR,top);
+  g.position.set(0,0,z);
+  scene.add(g);
+}
+addArch(-270,KAZE.PAL.gold,false);
+addArch(-540,KAZE.PAL.gold,false);
+addArch(-810,'#7dd3fc',true);
+
+// Obstacles (Rocks & Icicles), Light Rings, Jump Ramps
+const obstacles=[],rings=[],ramps=[];
+const rockGeo=new T.DodecahedronGeometry(0.95,0);
+const rockMat=new T.MeshLambertMaterial({color:'#6e7e91'});
+const iceGeo=new T.ConeGeometry(0.68,2.4,6);
+const iceMat=new T.MeshLambertMaterial({color:'#8fd3ff',emissive:0x1b425c});
+const ringGeo=new T.TorusGeometry(1.35,0.16,8,16);
+const ringMat=new T.MeshBasicMaterial({color:'#6ec3ff'});
+const rampGeo=new T.BoxGeometry(3.2,0.55,3.2);
+const rampMat=new T.MeshLambertMaterial({color:'#ffe484'});
+
+function addObstacle(x,z,type){
+  const m=new T.Mesh(type==='rock'?rockGeo:iceGeo,type==='rock'?rockMat:iceMat);
+  m.position.set(x,type==='rock'?0.8:1.2,z);
+  m.castShadow=true;
+  scene.add(m);
+  obstacles.push({x,z,r:type==='rock'?1.05:0.85,mesh:m,hit:false});
+}
+function addRing(x,z){
+  const m=new T.Mesh(ringGeo,ringMat);
+  m.position.set(x,1.5,z);
+  scene.add(m);
+  rings.push({x,z,mesh:m,taken:false});
+}
+function addRamp(x,z){
+  const m=new T.Mesh(rampGeo,rampMat);
+  m.position.set(x,0.22,z);
+  m.rotation.x=0.18;
+  scene.add(m);
+  ramps.push({x,z,mesh:m});
+}
+
+// Deterministic kid-friendly layout across 3 slopes (~55 obstacles total, lightweight for iPad!)
+for(let z=-18;z>=-790;z-=10){
+  if(Math.abs(z+270)<9||Math.abs(z+540)<9)continue;
+  const sx=safeX(z);
+  const slope=z>-270?0:(z>-540?1:2);
+  // Place obstacles away from the safe corridor
+  const off1=sx>0?-4.2:4.2;
+  addObstacle(Math.max(-9.5,Math.min(9.5,sx+off1)),z,slope===2?'ice':'rock');
+  if(slope>=1&&z%20===0){
+    const off2=sx>0?-7.5:7.5;
+    addObstacle(Math.max(-9.5,Math.min(9.5,sx+off2)),z-3,'ice');
+  }
+  if(z%30===-18){
+    addRing(sx,z);
+  }
+  if((-z-58)%80===0){
+    addRamp(sx,z);
+  }
+}
+
+/* ===== ユキノ（しろうさぎの おんなのこ・あかい マフラー）と こおり ===== */
+const yukinoGroup=new T.Group();
+const whiteMat=new T.MeshLambertMaterial({color:'#ffffff'});
+const redMat=new T.MeshLambertMaterial({color:KAZE.PAL.scarf});
+const pinkMat=new T.MeshLambertMaterial({color:'#ffb3c6'});
+const eyeMat=new T.MeshBasicMaterial({color:KAZE.PAL.ink});
+const yBody=new T.Mesh(new T.BoxGeometry(0.65,0.7,0.5),whiteMat);yBody.position.y=0.55;
+const yHead=new T.Mesh(new T.BoxGeometry(0.58,0.52,0.52),whiteMat);yHead.position.y=1.18;
+const yScarf=new T.Mesh(new T.BoxGeometry(0.7,0.18,0.56),redMat);yScarf.position.y=0.9;
+const yEarL=new T.Mesh(new T.BoxGeometry(0.14,0.55,0.14),whiteMat);yEarL.position.set(-0.16,1.72,0);
+const yEarR=yEarL.clone();yEarR.position.x=0.16;
+const yCheekL=new T.Mesh(new T.BoxGeometry(0.1,0.08,0.04),pinkMat);yCheekL.position.set(-0.2,1.12,0.27);
+const yCheekR=yCheekL.clone();yCheekR.position.x=0.2;
+const yEyeL=new T.Mesh(new T.BoxGeometry(0.08,0.1,0.04),eyeMat);yEyeL.position.set(-0.12,1.22,0.27);
+const yEyeR=yEyeL.clone();yEyeR.position.x=0.12;
+yukinoGroup.add(yBody,yHead,yScarf,yEarL,yEarR,yCheekL,yCheekR,yEyeL,yEyeR);
+yukinoGroup.position.set(0,0,-832);
+scene.add(yukinoGroup);
+/* まとめやく ついか：しろい ゆきの うえで みえる ように、あしもとに かげ */
+const yShadow=new T.Mesh(new T.CircleGeometry(1.5,24),new T.MeshBasicMaterial({color:'#7fa6cf'}));yShadow.rotation.x=-Math.PI/2;yShadow.position.set(0,0.03,-832);scene.add(yShadow);
+
+const iceBlock=new T.Mesh(
+  new T.BoxGeometry(2.0,2.5,2.0),
+  new T.MeshLambertMaterial({color:'#a5e3ff',transparent:true,opacity:0.65})
+);
+iceBlock.position.set(0,1.25,-832);
+scene.add(iceBlock);
+
+// Shard (appears after freeing Yukino)
+const shard=new T.Mesh(
+  new T.OctahedronGeometry(0.55),
+  new T.MeshBasicMaterial({color:KAZE.PAL.shard})
+);
+shard.position.set(0,1.2,-826.5);
+shard.visible=false;
+scene.add(shard);
+
+/* ===== ミナト・そり・ピピ（キットを つかう） ===== */
+const hero=KAZE.minato3D(T);
+const sled=new T.Group();
+const woodMat=new T.MeshLambertMaterial({color:'#a66a38'});
+const sledBase=new T.Mesh(new T.BoxGeometry(1.15,0.14,1.9),woodMat);sledBase.position.y=0.22;
+const runL=new T.Mesh(new T.BoxGeometry(0.12,0.18,2.1),woodMat);runL.position.set(-0.48,0.09,0);
+const runR=runL.clone();runR.position.x=0.48;
+sled.add(sledBase,runL,runR);
+scene.add(sled);
+scene.add(hero.g);
+
+const pipi=KAZE.pipi3D(T);
+scene.add(pipi);
+/* まとめやく ついか：ピピが ゆきに とけこまない ように あおい わ */
+const halo=new T.Mesh(new T.TorusGeometry(0.8,0.07,6,22),new T.MeshBasicMaterial({color:'#2f8fe0'}));halo.rotation.x=Math.PI/2;pipi.add(halo);
+
+// Soft snow flakes (lightweight)
+const flakes=[];
+const flakeGeo=new T.BoxGeometry(0.14,0.14,0.14);
+const flakeMat=new T.MeshBasicMaterial({color:'#ffffff'});
+for(let i=0;i<36;i++){
+  const f=new T.Mesh(flakeGeo,flakeMat);
+  f.position.set((Math.random()-0.5)*22,1+Math.random()*10,-Math.random()*30);
+  scene.add(f);
+  flakes.push(f);
+}
+
+/* ===== ゲーム じょうたい ===== */
+const me={x:0,y:0,vy:0,z:0,ang:Math.PI,hp:4,inv:0,boost:0,brake:0,walk:0,swing:0};
+let phase='sled'; // 'sled' | 'clearing'
+let slopeIdx=0,checkpointZ=0,guideTimer=0,yukinoSaved=false,endingStarted=false;
+let t=0,last=0;
+updateHud();
+
+/* はじまりの セリフ（しようしょ どおり） */
+KAZE.say(['ふぶきで まえが みえない…','ピピ「ぼくが みちを てらすよ！」']);
+
+function respawnCheckpoint(){
+  me.hp=4;me.x=safeX(checkpointZ);me.y=0;me.vy=0;me.z=checkpointZ;me.inv=1.6;me.boost=0;me.brake=0;
+  for(const o of obstacles)if(o.z<checkpointZ+5)o.hit=false;
+  KAZE.beep('ok');
+  updateHud();
+}
+
+function update(dt){
+  const i=KAZE.input();
+  const paused=KAZE.talking||KAZE.done;            /* まとめやく しゅうせい：セリフの あいだは そりを とめる */
+  if(me.inv>0)me.inv=Math.max(0,me.inv-dt);
+  if(guideTimer>0)guideTimer=Math.max(0,guideTimer-dt);
+
+  // B: Pipi lights up the safe path for 3 seconds!
+  if(i.b){
+    guideTimer=3.0;
+    KAZE.beep('pipi');
+    updateHud();
+  }
+  const targetFog=guideTimer>0?0.011:(phase==='clearing'?0.012:0.032);
+  fog.density+=(targetFog-fog.density)*Math.min(1,dt*5);
+  dotMat.opacity=guideTimer>0?0.95:0.1;
+
+  if(phase==='sled'){
+    // Slope progress & checkpoints
+    const newSlope=me.z>-270?0:(me.z>-540?1:2);
+    if(newSlope>slopeIdx){
+      slopeIdx=newSlope;
+      checkpointZ=CP_Z[slopeIdx];
+      me.hp=Math.min(4,me.hp+1);
+      KAZE.beep('open');
+      updateHud();
+    }
+
+    // A: Brake (or hold down)
+    if(i.a){me.brake=0.65;KAZE.beep('a');}
+    if(me.brake>0)me.brake=Math.max(0,me.brake-dt);
+    if(me.boost>0)me.boost=Math.max(0,me.boost-dt);
+
+    const baseSpeed=[8.8,10.8,12.4][slopeIdx];
+    const braking=me.brake>0||i.y>0.35;
+    const speed=paused?0:Math.max(4.5,baseSpeed+(me.boost>0?4.5:0)-(braking?4.2:0));
+
+    // Steering left/right
+    me.x+=i.x*8.5*dt;
+    me.x=Math.max(-9.6,Math.min(9.6,me.x));
+    me.z-=speed*dt;
+
+    // Jump physics
+    if(me.y>0||me.vy>0){
+      me.vy-=18*dt;
+      me.y+=me.vy*dt;
+      if(me.y<=0){me.y=0;me.vy=0;}
+    }
+
+    // Ramps
+    for(const rp of ramps){
+      if(me.y===0&&Math.abs(me.x-rp.x)<1.9&&Math.abs(me.z-rp.z)<1.6){
+        me.vy=8.5;KAZE.beep('pipi');
+      }
+    }
+
+    // Light Rings (boost!)
+    for(const rg of rings){
+      rg.mesh.rotation.z+=dt*2;
+      if(!rg.taken&&Math.abs(me.x-rg.x)<1.7&&Math.abs(me.z-rg.z)<1.5){
+        rg.taken=true;rg.mesh.visible=false;me.boost=1.6;KAZE.beep('ok');
+      }
+    }
+
+    // Obstacles
+    for(const o of obstacles){
+      if(!o.hit&&me.y<1.1&&Math.hypot(me.x-o.x,me.z-o.z)<o.r+0.65){
+        o.hit=true;
+        if(me.inv<=0){
+          me.hp--;me.inv=1.5;me.brake=0.5;
+          KAZE.beep('hurt');
+          updateHud();
+          if(me.hp<=0){respawnCheckpoint();return;}
+        }
+      }
+    }
+
+    // Position Minato on sled
+    sled.visible=true;
+    sled.position.set(me.x,me.y,me.z);
+    sled.rotation.y=-i.x*0.25;
+    hero.g.position.set(me.x,me.y+0.25,me.z);
+    hero.g.rotation.y=Math.PI-i.x*0.25;
+    hero.g.visible=me.inv<=0||Math.floor(me.inv*14)%2===0;
+    hero.update(t,false,0);
+
+    // Pipi flies ahead on the safe path!
+    const pz=me.z-6.5;
+    const px=safeX(pz);
+    pipi.position.x+=(px-pipi.position.x)*Math.min(1,dt*6);
+    pipi.position.z=pz;
+    pipi.position.y=2.0+Math.sin(t*5)*0.25;
+    pipi.rotation.y=Math.PI;
+
+    // Reached the Ice Arch -> enter peaceful foot clearing!
+    if(me.z<=-814){
+      phase='clearing';
+      me.y=0;me.vy=0;me.z=-818;me.x=0;me.ang=Math.PI;
+      sled.position.set(-3.2,0,-818);
+      KAZE.labels('たすける','ピピ');
+      updateHud();
+      KAZE.beep('open');
+      KAZE.say(['こおりの アーチを くぐった！','ユキノが こおりに とじこめられて いるよ！','ちかづいて Aで たすけよう！']);
+    }
+  }else{
+    // Clearing walk phase to free Yukino & grab the shard
+    const moving=!!(i.x||i.y);
+    if(moving){
+      me.x+=i.x*6*dt;me.z+=i.y*6*dt;
+      me.ang=Math.atan2(i.x,i.y);
+      me.walk+=dt;
+    }
+    me.x=Math.max(-9,Math.min(9,me.x));
+    me.z=Math.max(-840,Math.min(-814,me.z));
+    {const dx=me.x,dz=me.z+832,d=Math.hypot(dx,dz);if(d<1.5&&d>0.001){me.x=dx/d*1.5;me.z=-832+dz/d*1.5;}}   /* まとめやく しゅうせい：こおりを すりぬけない */
+
+    if(i.a&&me.swing<=0){
+      me.swing=0.3;KAZE.beep('a');
+      if(!yukinoSaved&&Math.hypot(me.x-0,me.z+832)<3.0){
+        yukinoSaved=true;
+        iceBlock.visible=false;
+        shard.visible=true;
+        KAZE.beep('open');
+        KAZE.say(['こおりが われた！','ユキノを たすけたよ！ かけらを とろう！']);
+      }
+    }
+    if(me.swing>0)me.swing=Math.max(0,me.swing-dt);
+
+    hero.g.visible=true;
+    hero.g.position.set(me.x,0,me.z);
+    hero.g.rotation.y=me.ang;
+    hero.update(me.walk,moving,me.swing>0?1-me.swing/0.3:0);
+
+    const px=me.x-Math.sin(me.ang)*1.2+0.9,pz=me.z-Math.cos(me.ang)*1.2;
+    pipi.position.x+=(px-pipi.position.x)*Math.min(1,dt*4);
+    pipi.position.z+=(pz-pipi.position.z)*Math.min(1,dt*4);
+    pipi.position.y=2.1+Math.sin(t*3)*0.15;
+    pipi.rotation.y=me.ang;
+
+    if(yukinoSaved){
+      yukinoGroup.position.y=Math.abs(Math.sin(t*6))*0.4;
+      shard.rotation.y+=dt*2.5;
+      if(!endingStarted&&shard.visible&&Math.hypot(me.x-shard.position.x,me.z-shard.position.z)<1.5){
+        endingStarted=true;
+        shard.visible=false;
+        KAZE.beep('get');
+        /* おわりの セリフ（しようしょ どおり）→ KAZE.clear('ch7') */
+        KAZE.say([
+          'ユキノ「やっほー！ いい すべり だったね！」',
+          'ユキノ「こんど きょうそう しようね」'
+        ],()=>KAZE.clear(CH));
+      }
+    }
+  }
+
+  // Snowfall particles follow camera
+  for(const f of flakes){
+    f.position.y-=4.2*dt;
+    f.position.x+=Math.sin(t*2+f.position.z)*0.8*dt;
+    if(f.position.y<0){
+      f.position.y=9+Math.random()*3;
+      f.position.x=me.x+(Math.random()-0.5)*22;
+      f.position.z=me.z+4-Math.random()*26;
+    }
+  }
+
+  // Fixed South-facing Camera (画面の上 = 北 = -z)
+  const camX=phase==='sled'?me.x*0.5:me.x;
+  camera.position.set(camX,12.5,me.z+13.5);
+  camera.lookAt(camX,1.0,me.z-4.5);
+  sun.position.set(me.x+14,26,me.z+10);
+  sun.target.position.set(me.x,0,me.z);
+  sun.target.updateMatrixWorld();
+  if(guideTimer===0&&elGuide.textContent!=='B：ピピ')updateHud();
+}
+
+function frame(ts){
+  const dt=Math.min(0.033,(ts-last)/1000||0.016);last=ts;t+=dt;
+  try{update(dt);}catch(e){if(window.console)console.error(e);}
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>

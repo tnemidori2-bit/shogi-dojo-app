@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>かぜのえほん だい6しょう</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#fbf3dc;display:flex;align-items:center;justify-content:center}canvas{display:block}</style>
+</head><body>
+<script>
+/* ===== kaze-kit v1.1 ―『かぜのえほん』きょうつうキット（この中は かえないでください） ===== */
+window.KAZE=(()=>{
+'use strict';
+const PAL={sky:'#9fd8ff',paper:'#fbf3dc',ink:'#3a3350',tunic:'#3d74d9',scarf:'#e0483e',skin:'#f4cfa6',hair:'#6b4226',
+  boots:'#5a3b22',gold:'#f2d04b',pipi:'#ffffff',pipiLine:'#6ec3ff',grass:'#62b856',danger:'#ff4d6a',shard:'#fff07a'};
+const FONT='"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif';
+const keys={},st={x:0,y:0};let pa=false,pb=false,talk=null,done=false,clearing=false,touchOn=false,AC=null,ui=null,labA='けん',labB='ピピ';
+const MAP={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',KeyW:'u',KeyS:'d',KeyA:'l',KeyD:'r'};
+function audio(){if(AC)return;try{const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}catch(e){}}
+function tone(f,d,type,v,delay){if(!AC)return;try{const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';
+  o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v||0.05,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+0.03);}catch(e){}}
+const SND={a:[[760,.08]],hit:[[240,.1,'sawtooth']],hurt:[[170,.25,'sawtooth']],ok:[[520,.05],[620,.05]],pipi:[[900,.06,'triangle'],[1200,.08,'triangle']],
+  get:[[523,.18],[659,.18],[784,.18],[1047,.3]],open:[[660,.12,'triangle'],[523,.12,'triangle'],[784,.12,'triangle'],[988,.2,'triangle']]};
+function beep(name){const s=SND[name];if(!s)return;s.forEach((n,i)=>tone(n[0],n[1],n[2],0.05,i*0.11));}
+document.addEventListener('keydown',e=>{audio();const m=MAP[e.code];if(m){keys[m]=1;e.preventDefault();return;}if(e.repeat)return;
+  if(e.code==='KeyZ'||e.code==='Space'||e.code==='Enter'){pa=true;e.preventDefault();}else if(e.code==='KeyX'){pb=true;e.preventDefault();}});
+document.addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=0;});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
+document.addEventListener('pointerdown',()=>{audio();try{window.focus();}catch(e){}});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+function el(css,txt,par){const d=document.createElement('div');d.style.cssText=css;if(txt)d.innerHTML=txt;(par||document.body).appendChild(d);return d;}
+function ready(fn){if(document.body)fn();else document.addEventListener('DOMContentLoaded',fn);}
+function build(){
+  if(ui)return;ui={};
+  const b=document.body.style;b.touchAction='none';b.userSelect='none';b.webkitUserSelect='none';b.webkitTouchCallout='none';
+  ui.msg=el('position:fixed;left:50%;bottom:5%;transform:translateX(-50%);width:min(620px,88%);z-index:90;background:rgba(18,22,40,.93);border:2px solid '+PAL.gold+
+    ';border-radius:14px;padding:14px 18px 20px;box-sizing:border-box;color:#fff;font:700 17px/1.6 '+FONT+';text-align:center;display:none');
+  ui.msg.addEventListener('pointerdown',()=>{pa=true;});
+  ui.pad=el('position:fixed;left:20px;bottom:20px;width:140px;height:140px;border-radius:50%;background:rgba(58,51,80,.22);border:2px solid rgba(255,255,255,.7);z-index:80;display:none;opacity:.8');
+  ui.knob=el('position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.8)','',ui.pad);
+  const btn='position:fixed;border-radius:50%;border:2px solid rgba(255,255,255,.7);color:#fff;font:700 14px/1.2 '+FONT+';display:none;align-items:center;justify-content:center;text-align:center;z-index:80;opacity:.8;';
+  ui.A=el(btn+'right:20px;bottom:44px;width:92px;height:92px;background:rgba(224,72,62,.75)');
+  ui.B=el(btn+'right:122px;bottom:16px;width:74px;height:74px;background:rgba(61,116,217,.75)');
+  setLabels();
+  let id=null;
+  const set=e=>{const r=ui.pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,d=Math.hypot(dx,dy)||1,m=Math.min(d,42);
+    ui.knob.style.transform='translate('+dx/d*m+'px,'+dy/d*m+'px)';if(d<12){st.x=st.y=0;}else{const k=Math.min(1,d/38);st.x=dx/d*k;st.y=dy/d*k;}};
+  const end=()=>{id=null;st.x=st.y=0;ui.knob.style.transform='';};
+  ui.pad.addEventListener('pointerdown',e=>{id=e.pointerId;try{ui.pad.setPointerCapture(id);}catch(_){}set(e);e.preventDefault();});
+  ui.pad.addEventListener('pointermove',e=>{if(e.pointerId===id){set(e);e.preventDefault();}});
+  ui.pad.addEventListener('pointerup',end);ui.pad.addEventListener('pointercancel',end);
+  ui.A.addEventListener('pointerdown',e=>{pa=true;e.preventDefault();});ui.B.addEventListener('pointerdown',e=>{pb=true;e.preventDefault();});
+  const on=()=>{if(touchOn)return;touchOn=true;ui.msg.style.bottom='176px';ui.pad.style.display='block';ui.A.style.display=ui.B.style.display='flex';window.dispatchEvent(new Event('resize'));};
+  window.addEventListener('touchstart',on,{passive:true});
+  if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)on();
+}
+function setLabels(){if(!ui)return;ui.A.innerHTML='A<br>'+labA;ui.B.innerHTML='B<br>'+labB;}
+function showTalk(){ui.msg.innerHTML=talk.lines[talk.i]+'<span style="position:absolute;right:14px;bottom:4px;color:'+PAL.gold+';font-size:12px">▼</span>';ui.msg.style.display='block';}
+/* say(['1ぎょうめ','2ページめ'], おわったときの関数)。Aで つぎへ。はなしている あいだ input() は うごきを かえしません */
+function say(lines,cb){build();talk={lines:[].concat(lines),i:0,cb:cb||null,at:performance.now()};showTalk();}
+function next(){if(performance.now()-talk.at<250)return;beep('ok');talk.i++;talk.at=performance.now();
+  if(talk.i<talk.lines.length){showTalk();return;}ui.msg.style.display='none';const cb=talk.cb;talk=null;if(cb)cb();}
+/* まいフレーム 1かい よぶ。{x,y,a,b}  x,y は -1〜1、a,b は おした しゅんかん だけ true */
+function input(){
+  let x=(keys.r?1:0)-(keys.l?1:0)+st.x,y=(keys.d?1:0)-(keys.u?1:0)+st.y;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n;}
+  const o={x,y,a:pa,b:pb};pa=pb=false;
+  if(talk){if(o.a)next();return {x:0,y:0,a:false,b:false};}
+  if(done)return {x:0,y:0,a:false,b:false};
+  return o;
+}
+/* しょうを クリアしたら 1かい だけ よぶ。id は 'ch1'〜'ch10' */
+function clear(id){if(done||clearing)return;clearing=true;beep('get');
+  let inBook=false;try{inBook=!!(window.parent&&window.parent!==window);}catch(e){}
+  say([id==='ch10'?'かぜのすずが、そらいっぱいに なりひびいた！':'かぜのすずの かけらを てにいれた！'],()=>{done=true;
+    try{if(inBook)window.parent.postMessage({type:'chapter-clear',id:id},'*');}catch(e){}
+    el('position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;background:rgba(251,243,220,.9);color:'+PAL.ink+';font:700 28px '+FONT,inBook?'ページを めくるよ…':'この しょうは クリア！');});}
+/* 2D：canvas を がめんに あわせる。もどりち begin() を まいフレーム さいしょに よぶ */
+function fit2D(cv,W,H){
+  build();const ctx=cv.getContext('2d');let S=1;
+  const f=()=>{const vw=innerWidth,vh=innerHeight,res=(touchOn&&vh>vw)?180:0,sc=Math.max(.2,Math.min(vw/W,(vh-res)/H)),cw=Math.floor(W*sc);
+    cv.style.width=cw+'px';cv.style.height=Math.floor(H*sc)+'px';S=Math.max(1,Math.min(4,Math.ceil(cw*(devicePixelRatio||1)/W)));cv.width=W*S;cv.height=H*S;};
+  addEventListener('resize',f);f();
+  return {ctx,begin(){ctx.setTransform(S,0,0,S,0,0);}};
+}
+function rr(c,x,y,w,h,r,fill){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fillStyle=fill;c.fill();}
+/* 2Dの ミナト。(x,y) は からだの ちゅうしん。たかさ やく 28px。face:'up'|'down'|'left'|'right'。o={moving, swing:0〜1, alpha} */
+function minato2D(c,x,y,face,t,o){
+  o=o||{};c.save();c.translate(Math.round(x),Math.round(y));c.globalAlpha=o.alpha==null?1:o.alpha;
+  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(0,12,9,3.5,0,0,6.3);c.fill();
+  const s=o.moving?Math.sin(t*14):0,sw=o.swing?Math.sin(o.swing*Math.PI):0,d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[face]||[0,1];
+  const sword=()=>{if(!sw)return;c.save();c.rotate(Math.atan2(d[1],d[0]));const L=10+16*sw;c.fillStyle=PAL.gold;c.fillRect(7,-3.5,3,7);c.fillStyle='#eef3f8';c.fillRect(10,-2,L,4);
+    c.beginPath();c.moveTo(10+L,-2);c.lineTo(14+L,0);c.lineTo(10+L,2);c.fill();c.restore();};
+  if(face==='up')sword();
+  c.fillStyle=PAL.boots;c.fillRect(-6,7,4,5+(s>.3?-2:0));c.fillRect(2,7,4,5+(s<-.3?-2:0));
+  rr(c,-8,-3,16,12,3,PAL.tunic);c.fillStyle=PAL.gold;c.fillRect(-8,4,16,2);
+  c.fillStyle=PAL.skin;c.fillRect(-10,-1+s,3,6);c.fillRect(7,-1-s,3,6);
+  c.fillStyle=PAL.scarf;c.fillRect(-7,-5,14,4);if(face==='left')c.fillRect(5,-4,5,3);else if(face==='right')c.fillRect(-10,-4,5,3);else if(face==='up')c.fillRect(-2,-3,4,7);
+  rr(c,-7,-15,14,11,4,PAL.skin);
+  if(face==='up')rr(c,-7,-16,14,11,4,PAL.hair);
+  else{rr(c,-7,-16,14,6,3,PAL.hair);c.fillStyle=PAL.hair;if(face==='left')c.fillRect(3,-13,4,7);else if(face==='right')c.fillRect(-7,-13,4,7);else{c.fillRect(-7,-13,2,5);c.fillRect(5,-13,2,5);}
+    c.fillStyle='#22202a';if(face==='down'){c.fillRect(-4,-9,2,3);c.fillRect(2,-9,2,3);}else if(face==='left')c.fillRect(-5,-9,2,3);else c.fillRect(3,-9,2,3);}
+  if(face!=='up')sword();c.restore();
+}
+/* 2Dの ピピ（かみひこうき）。dir: 1=みぎむき, -1=ひだりむき。はば やく 22px */
+function pipi2D(c,x,y,t,dir){
+  c.save();c.translate(Math.round(x),Math.round(y+Math.sin(t*4)*2));c.scale(dir<0?-1:1,1);
+  c.fillStyle='rgba(0,0,0,.15)';c.beginPath();c.ellipse(0,16,7,2,0,0,6.3);c.fill();
+  c.fillStyle=PAL.pipi;c.strokeStyle=PAL.pipiLine;c.lineWidth=1.5;c.lineJoin='round';
+  c.beginPath();c.moveTo(12,0);c.lineTo(-10,-7);c.lineTo(-5,0);c.lineTo(-10,6);c.closePath();c.fill();c.stroke();
+  c.beginPath();c.moveTo(12,0);c.lineTo(-5,0);c.stroke();c.fillStyle=PAL.ink;c.fillRect(3,-3,2,2);c.restore();
+}
+/* 3Dの ミナト。たかさ やく 1.8、あしもとが y=0、まえは +z。もどりち {g, update(walkT, moving, swing0〜1)} */
+function minato3D(T){
+  const g=new T.Group(),M=h=>new T.MeshLambertMaterial({color:h}),bx=(w,h,d,c,x,y,z,p)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=true;(p||g).add(m);return m;};
+  const lL=bx(.22,.46,.24,PAL.boots,-.16,.23,0),lR=bx(.22,.46,.24,PAL.boots,.16,.23,0);
+  bx(.66,.6,.42,PAL.tunic,0,.76,0);bx(.68,.1,.44,PAL.gold,0,.52,0);bx(.7,.16,.46,PAL.scarf,0,1.08,0);bx(.56,.5,.5,PAL.skin,0,1.4,0);
+  bx(.6,.2,.56,PAL.hair,0,1.7,-.01);bx(.6,.4,.14,PAL.hair,0,1.5,-.24);bx(.08,.12,.04,'#22202a',-.13,1.42,.26);bx(.08,.12,.04,'#22202a',.13,1.42,.26);
+  const aL=bx(.18,.5,.2,PAL.skin,-.44,.8,0),aR=bx(.18,.5,.2,PAL.skin,.44,.8,0),sw=new T.Group();sw.position.set(.44,.95,.1);g.add(sw);
+  bx(.09,.05,1.15,'#eef3f8',0,0,.75,sw);bx(.34,.08,.1,PAL.gold,0,0,.18,sw);
+  return {g,update(w,moving,swing){const s=moving?Math.sin(w*13):0;lL.position.z=s*.2;lR.position.z=-s*.2;aL.position.z=-s*.16;
+    if(swing>0){sw.rotation.set(.05,1.5-swing*3,0);aR.position.z=.15;}else{sw.rotation.set(-1.25,0,0);aR.position.z=s*.16;}}};
+}
+/* 3Dの ピピ。ながさ やく 1.0、まえは +z */
+function pipi3D(T){
+  const g=new T.Group(),geo=new T.BufferGeometry(),v=[0,0,.6,0,0,-.4,-.42,.06,-.4, 0,0,.6,.42,.06,-.4,0,0,-.4, 0,0,.6,0,-.2,-.4,0,0,-.4];
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(v),3));geo.computeVertexNormals();
+  const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:PAL.pipi,side:T.DoubleSide,emissive:0x555555}));m.castShadow=true;g.add(m);
+  for(const s of [-1,1]){const e=new T.Mesh(new T.BoxGeometry(.05,.03,.05),new T.MeshBasicMaterial({color:PAL.ink}));e.position.set(s*.07,.03,.25);g.add(e);}
+  g.add(new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0x2f8fe0})));
+  return g;
+}
+ready(build);
+const KAZE={PAL,FONT,get touch(){return touchOn;},input,say,clear,beep,fit2D,minato2D,pipi2D,minato3D,pipi3D,
+  labels(a,b){labA=a;labB=b;setLabels();},get talking(){return !!talk;},get done(){return done;}};
+return KAZE;
+})();
+/* ===== kaze-kit ここまで ===== */
+</script>
+<canvas id="cv" style="position:fixed;inset:0;width:100%;height:100%" aria-label="おちゆく しま"></canvas>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:#3a3350}
+#top{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;gap:8px}
+#top span,#tip,#timing{background:#fbf3dcf2;border:1px solid #fff;border-radius:14px;padding:6px 12px}
+#hearts{color:#b62751;white-space:nowrap}
+#tip,#timing{position:absolute;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:84%}
+#tip{bottom:7%}
+#hud.touch #tip{bottom:170px}
+#timing{top:19%;width:min(280px,75%);display:none}
+#track{position:relative;height:12px;background:#c8bdd8;border-radius:8px;margin:7px 5px 2px}
+#zone,#cursor{position:absolute;height:100%;border-radius:8px}
+#zone{background:#f2d04b}
+#cursor{width:5px;background:#3a3350;transform:translateX(-50%)}
+#name{position:absolute;padding:4px 9px;background:#fbf3dc;border-radius:10px;transform:translate(-50%,-100%)}
+</style>
+<div id="hud">
+  <div id="top"><span id="count">おちゆく しま</span><span id="hearts">♥♥♥♥</span></div>
+  <div id="name" hidden>ナギ</div>
+  <div id="tip" hidden></div>
+  <div id="timing"><span id="catchText"></span><div id="track"><i id="zone"></i><i id="cursor"></i></div></div>
+</div>
+<script src="three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const {PAL,FONT} = KAZE;
+const hud=$('hud'),count=$('count'),hearts=$('hearts'),tip=$('tip'),tag=$('name');
+const timing=$('timing'),catchText=$('catchText'),zone=$('zone'),cursor=$('cursor');
+hud.style.font='700 clamp(14px,2.3vw,21px) '+FONT;
+KAZE.labels('うける','ピピ');
+let renderer;
+try {
+  if (!window.THREE || ![128,'128'].includes(window.THREE.REVISION)) throw new Error();
+  renderer=new THREE.WebGLRenderer({canvas:$('cv'),antialias:true});
+} catch {
+  tip.hidden=false;
+  tip.textContent='3Dを ひらけません';
+  if (!window.THREE) tip.textContent='おなじ フォルダに three.min.js が ひつようです';
+  function waitFrame() { KAZE.input(); requestAnimationFrame(waitFrame); }
+  requestAnimationFrame(waitFrame);
+  return;
+}
+const T=THREE;
+const scene=new T.Scene();
+scene.background=new T.Color('#a9d9ef');
+scene.fog=new T.Fog(scene.background,43,135);
+const camera=new T.PerspectiveCamera(47,1,.2,200);
+function fit() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+  renderer.setSize(innerWidth,innerHeight,false);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  hud.classList.toggle('touch',KAZE.touch);
+}
+addEventListener('resize',fit);
+fit();
+scene.add(new T.HemisphereLight(0xe7f5ff,0xb79a92,1.08));
+const sun=new T.DirectionalLight(0xffecd6,.72);
+sun.position.set(9,18,7);
+scene.add(sun);
+
+const materials = new Map();
+function mat(color,flat=false) {
+  const key=color+':'+flat;
+  if (!materials.has(key)) materials.set(key,flat?new T.MeshBasicMaterial({color,side:T.DoubleSide}):new T.MeshLambertMaterial({color}));
+  return materials.get(key);
+}
+function mesh(geo,color,x,y,z,parent=scene,flat=false) {
+  const m=new T.Mesh(geo,mat(color,flat));
+  m.position.set(x,y,z);parent.add(m);return m;
+}
+function box(w,h,d,color,x,y,z,parent=scene) {
+  return mesh(new T.BoxGeometry(w,h,d),color,x,y,z,parent);
+}
+function island(x,z,r) {
+  const group=new T.Group();
+  group.position.set(x,0,z);
+  scene.add(group);
+  mesh(new T.CylinderGeometry(r,r*.94,.55,9),'#94bc91',0,-.28,0,group);
+  mesh(new T.CylinderGeometry(r*.93,r*.27,r*.8,9),'#b79292',0,-r*.4-.48,0,group);
+  for(let i=0;i<5;i++) {
+    const a=1.25*i+.5;
+    mesh(new T.DodecahedronGeometry(.26+i*.04),'#e8d5a3',Math.cos(a)*r*.78,.12,Math.sin(a)*r*.78,group);
+  }
+  return group;
+}
+const hero=KAZE.minato3D(T);
+scene.add(hero.g);
+const pipi=KAZE.pipi3D(T);
+scene.add(pipi);
+const sailGeo=new T.BufferGeometry();
+sailGeo.setAttribute('position',new T.Float32BufferAttribute([-2.2,0,.8,0,.48,-1.25,0,0,.46,0,0,.46,0,.48,-1.25,2.2,0,.8],3));
+sailGeo.computeVertexNormals();
+const sail=mesh(sailGeo,'#fff0d3',0,2.38,0,hero.g,true);
+box(.07,.74,.07,'#967279',0,2.04,0,hero.g).name='mast';
+const mast=hero.g.getObjectByName('mast');
+const sections=[
+  [0,3,6,2,-3,-6,-2,3,6,5],
+  [4,0,-5,-8,-4,2,7,4,-1,-4],
+  [-1,-6,-8,-2,4,8,3,5,-3,0]
+];
+const spacing=22,firstZ=-22;
+const course=sections.flat();
+const rings=course.map((x,i)=>{
+  const z=firstZ-i*spacing;
+  const hoop=mesh(new T.TorusGeometry(2.75,.16,8,28), '#efc855', x,3.4,z,scene,true);
+  const lift=new T.Group();
+  lift.position.set(x,0,z);
+  scene.add(lift);
+  for(let k=0;k<3;k++){
+    const band=mesh(new T.TorusGeometry(1.65-k*.23,.045,5,20),'#fff8cc',0,k*.78+.24,0,lift,true);
+    band.rotation.x=-Math.PI/2;
+  }
+  lift.visible=false;
+  return {x,z,hoop,lift};
+});
+const cloudGeo=new T.SphereGeometry(1,9,6);
+for(let i=0;i<34;i++) {
+  const x=(i%2?1:-1)*(13+(i*7)%22),z=5-i*21;
+  for(let j=0;j<3;j++){
+    const puff=mesh(cloudGeo,i%3===0?'#e7ddec':'#f4eff7',x+j*2,-2.2-(i%4)*.7+j*.3,z+j*.5);
+    puff.scale.set(2.7,1.4,2.2);
+  }
+}
+island(0,5,7);
+const bankZ=rings[rings.length-1].z-12;
+const gap=10;
+const farZ=bankZ-gap;
+island(0,bankZ+3,5.5);
+const falling=island(0,farZ-2.3,5);
+const nagi=new T.Group();
+falling.add(nagi);
+nagi.position.set(0,0,1.1);
+box(.46,.53,.34,'#e28a47',0,.65,0,nagi);
+box(.45,.42,.4,PAL.skin,0,1.11,0,nagi);
+box(.49,.16,.42,'#735055',0,1.34,0,nagi);
+for(const x of [-.14,.14]) {
+  box(.15,.38,.2,'#79516b',x,.2,0,nagi);
+  box(.05,.07,.035,PAL.ink,x*.8,1.13,.21,nagi);
+}
+const arm=box(.15,.39,.17,PAL.skin,.31,.68,0,nagi);
+const stones=[];
+for(let i=0;i<9;i++){
+  const rock=mesh(new T.DodecahedronGeometry(.23+i%3*.13),'#b18b9d',(i%2?1:-1)*(2.3+i%3),0,farZ-(i%5));
+  stones.push(rock);
+}
+const strings=[];
+for(let i=0;i<3;i++) {
+  const cord=mesh(new T.CylinderGeometry(.04,.04,1,7),'#ffe484',0,0,0,scene,true);
+  cord.visible=false; strings.push(cord);
+}
+const shot=mesh(new T.SphereGeometry(.19,10,7),'#fff0a2',0,0,0,scene,true);
+const shotThread=mesh(new T.CylinderGeometry(.028,.028,1,6),'#fff0a2',0,0,0,scene,true);
+const planks=new T.Group();
+scene.add(planks);
+for(let i=0;i<14;i++) box(2.55,.14,.54,i%2?'#d89f78':'#e8b48a',0,-.08,bankZ+.25-i*.64,planks);
+const jewel=mesh(new T.OctahedronGeometry(.58),'#fff08c',0,1.05,bankZ+2,scene,true);
+const marker=mesh(new T.TorusGeometry(1,.045,6,24),'#fff0a2',0,.07,bankZ+2,scene,true);
+marker.rotation.x=-Math.PI/2;
+const up=new T.Vector3(0,1,0);
+const delta=new T.Vector3();
+const anchorA=new T.Vector3(),anchorB=new T.Vector3(),point=new T.Vector3();
+function thread(object,a,b) {
+  delta.subVectors(b,a);
+  object.position.copy(a).lerp(b,.5);
+  object.scale.y=delta.length();
+  object.quaternion.setFromUnitVectors(up,delta.normalize());
+}
+
+const me={x:0,y:0,z:5,angle:Math.PI,walk:0};
+let stage='start',health=4,next=0,checkpoint=0,clock=0,stageTime=0,last;
+let vx=0,tries=0,caught=0,pulse=0,note='',noteTime=0,flyBob=0,opening=0;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function phase(name) { stage=name;stageTime=0; }
+function inform(s,seconds=3) { note=s;noteTime=seconds; }
+function restart() {
+  next=checkpoint;
+  me.x=next?rings[next-1].x:0;
+  me.z=rings[next].z+spacing*.88;
+  me.y=2.25;
+  vx=0;
+  phase('glide');
+  inform('ここから また とぼう');
+}
+function startCatch() {
+  phase('catch');
+  me.angle=Math.PI;
+  inform('ナギの いとを うけよう',2.5);
+}
+function collect() {
+  phase('done');
+  KAZE.beep('get');
+  KAZE.say(['ナギ「こわかった…」',
+    'ナギ「でも、いとが とどいたとき、<br>かぜを かんじたよ」'],()=>KAZE.clear('ch6'));
+}
+function flight(dt,input) {
+  if (input.b) { pulse=7;KAZE.beep('pipi'); }
+  vx+=(input.x*6.0-vx)*Math.min(1,dt*6);
+  me.x=clamp(me.x+vx*dt,-11,11);
+  me.y=2.25+Math.sin(clock*2)*.18;
+  me.z-=dt*(next===rings.length?5.2:5.0);   /* まとめやく しゅうせい：わと わの あいだが 9びょう あった ので はやく した */
+  if (next===rings.length) {
+    if (me.z<=bankZ) {
+      me.x=clamp(me.x,-2.4,2.4);
+      phase('land');
+      KAZE.beep('open');
+    }
+    return;
+  }
+  const ring=rings[next];
+  if (me.z<=ring.z) {
+    if (Math.abs(me.x-ring.x)<=2.55) {
+      next++;
+      KAZE.beep('ok');
+      if (next<rings.length && next%sections[0].length===0) {
+        checkpoint=next;
+        inform('かぜの みちを ぬけた！',4);
+      }
+      return;
+    }
+    health--;
+    if (health===0) {
+      health=4;
+      restart();
+      KAZE.beep('hurt');
+    } else {
+      me.z=ring.z+spacing*.52;
+      vx=0;
+      inform('もういちど わを くぐろう');
+      KAZE.beep('hurt');
+    }
+  }
+}
+function catchWind(input) {
+  const release=2.7;
+  const travel=[4.4,4.1,3.8][caught];
+  const p=(stageTime-release)/travel;
+  const limit=tries>=2?.37:.23;
+  if (input.a && p>=1-limit && p<=1+limit*.48) {
+    caught++;
+    tries=0;
+    KAZE.beep('ok');
+    if(caught===3) { phase('bridge');KAZE.beep('open'); }
+    else { stageTime=0;inform('とれた！ つぎの いと'); }
+  } else if (p>1+limit*.48 || (input.a && p>=0)) {
+    stageTime=0;
+    tries++;
+    inform('だいじょうぶ。もう いちど');
+  }
+}
+function update(dt,input) {
+  stageTime+=dt;
+  noteTime=Math.max(0,noteTime-dt);
+  pulse=Math.max(0,pulse-dt);
+  flyBob=0;
+  if(stage==='start'){
+    if(input.y<-.12 || input.a) { phase('glide');inform('ひだり・みぎで わを くぐろう',6); }
+  } else if(stage==='glide') flight(dt,input);
+  else if(stage==='land') {
+    me.y=2.25*Math.max(0,1-stageTime/1.8);
+    me.x*=Math.max(0,1-dt*3);
+    if(stageTime>=2.1) {
+      me.x=0;opening=1;
+      KAZE.say(['ナギ「こっちだよ！」','ナギ「いとを なげるね。<br>ちかくに きたら A！」'],startCatch);
+      phase('talk');
+    }
+  } else if(stage==='catch') catchWind(input);
+  else if(stage==='bridge' && stageTime>=7) {
+    phase('shard');
+    inform('かけらが あらわれたよ');
+  } else if(stage==='shard') {
+    me.x=clamp(me.x+input.x*3*dt,-2.8,2.8);
+    me.z=clamp(me.z+input.y*3*dt,bankZ-.2,bankZ+5);
+    if(input.x||input.y) {
+      me.angle=Math.atan2(input.x,input.y);
+      me.walk+=dt;
+      flyBob=1;
+    }
+    if(Math.hypot(me.x,me.z-jewel.position.z)<.95) collect();
+  }
+}
+function draw(dt) {
+  const gliding=stage==='glide'||stage==='land';
+  const atGap=['land','talk','catch','bridge','shard','done'].includes(stage);
+  const safe=['bridge','shard','done'].includes(stage);
+  hero.g.position.set(me.x,me.y,me.z);
+  hero.g.rotation.y=me.angle;
+  hero.g.rotation.z=gliding?vx*.052:0;
+  hero.update(me.walk,Boolean(flyBob),0);
+  sail.visible=mast.visible=gliding||stage==='start';
+  const active=rings[next];
+  const hint=pulse>0 && active && gliding;
+  const px=hint?active.x:me.x-1.15,pz=hint?active.z:me.z+1.2;
+  const smooth=Math.min(1,dt*(hint?2.1:6));
+  pipi.position.x+=(px-pipi.position.x)*smooth;
+  pipi.position.z+=(pz-pipi.position.z)*smooth;
+  pipi.position.y=hint?4.6+Math.sin(clock*4)*.3:me.y+2.05+Math.sin(clock*4)*.18;
+  pipi.rotation.y=Math.PI;
+  rings.forEach((r,i)=>{
+    r.hoop.visible=i>=next && i<next+5;
+    r.hoop.material=mat(i===next?'#ffe68a':'#d9bf8b',true);
+    r.lift.visible=Boolean(hint && i===next);
+    r.lift.position.y=(clock*.8)%1;
+  });
+  const settle=safe?Math.min(1,(stage==='bridge'?stageTime:7)/2):0;
+  falling.position.y=opening*(1-settle)*(-.5+Math.sin(clock*3)*.18);
+  falling.rotation.z=opening*(1-settle)*Math.sin(clock*4)*.07;
+  for(let i=0;i<stones.length;i++){
+    stones[i].visible=atGap && !safe;
+    stones[i].position.y=-((clock*(.9+i%3)+i)%7);
+    stones[i].rotation.x=clock+i;
+  }
+  planks.visible=safe;
+  planks.children.forEach((p,i)=>p.visible=stage!=='bridge'||stageTime>i*.13);
+  if(safe){
+    nagi.position.z=stage==='bridge'?1.1+clamp((stageTime-1.5)/4.8,0,1)*11.5:12.6;
+    nagi.position.x=stage==='bridge'?0:-1.45;
+  }
+  const travel=[4.4,4.1,3.8][caught] || 4;
+  const p=(stageTime-2.7)/travel;
+  const limit=tries>=2?.37:.23;
+  const flying=stage==='catch' && p>=0 && p<=1.2;
+  const ready=flying && p>=1-limit && p<=1+limit*.48;
+  arm.rotation.z=stage==='catch'?-.36-Math.max(0,1-Math.abs(p)*4)*1.7:0;
+  for(let i=0;i<strings.length;i++){
+    strings[i].visible=i<caught && (!safe || (stage==='bridge' && stageTime<2));
+    const x=(i-1)*.88;
+    if(strings[i].visible) thread(strings[i],anchorA.set(x,.46,bankZ),anchorB.set(x,.46,farZ));
+  }
+  shot.visible=shotThread.visible=flying;
+  if(flying) {
+    anchorA.set(.32,1.25+falling.position.y,farZ-1.1);
+    anchorB.set((caught-1)*.88,1.15,bankZ);
+    shot.position.copy(anchorA).lerp(anchorB,clamp(p,0,1));
+    shot.position.y+=Math.sin(clamp(p,0,1)*Math.PI)*2;
+    shot.scale.setScalar(ready?1.7:1);
+    thread(shotThread,anchorA,shot.position);
+  }
+  jewel.visible=marker.visible=stage==='shard';
+  jewel.position.y=1.05+Math.sin(clock*4)*.18;
+  jewel.rotation.y=clock*1.7;
+  const targetX=atGap?0:me.x*.52;
+  const targetZ=atGap?bankZ-4:me.z-6;
+  const zoom=clamp(.85/camera.aspect,1,1.8);
+  camera.position.set(targetX,(atGap?13:12.5)*zoom,targetZ+(atGap?14:15)*zoom);
+  camera.lookAt(targetX,atGap?0:.6,targetZ);
+  renderer.render(scene,camera);
+  tag.hidden=!(atGap && !safe);
+  if(!tag.hidden){
+    point.set(0,1.8+falling.position.y,farZ-1.2).project(camera);
+    tag.style.left=(point.x*.5+.5)*innerWidth+'px';
+    tag.style.top=(.5-point.y*.5)*innerHeight+'px';
+  }
+  count.textContent=stage==='glide'?'ひかりの わ '+next+' / '+rings.length:
+    ['catch','bridge'].includes(stage)?'いと '+caught+' / 3':'おちゆく しま';
+  hearts.textContent='♥'.repeat(health)+'♡'.repeat(4-health);
+  timing.style.display=stage==='catch'?'block':'none';
+  if(stage==='catch') {
+    catchText.textContent=ready?'いまだ！ A':flying?'きいろで A':'ナギが なげるよ';
+    zone.style.left=(1-limit)*78+'%';
+    zone.style.width=limit*1.48*78+'%';
+    cursor.style.left=clamp(p*78,0,100)+'%';
+  }
+  const instructions={start:'うえ、または A で とぶ',glide:'ひだり・みぎ　B で かぜを さがす',
+    land:'しまに おりよう',catch:'きいろに はいったら A',bridge:'ナギが はしを わたる',
+    shard:'ひかる かけらを とろう'};
+  const text=noteTime?note:instructions[stage];
+  tip.hidden=!text||KAZE.talking||KAZE.done;
+  if(text) tip.textContent=text;
+}
+function frame(ts){
+  const dt=last===undefined?0:Math.min(.05,(ts-last)/1000);
+  last=ts;clock+=dt;
+  const input=KAZE.input();
+  try{if(!KAZE.talking && !KAZE.done) update(dt,input);}catch(e){if(window.console)console.error(e);}
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+pipi.position.set(-1.15,2.05,6.2);
+KAZE.say(['あの しまが おちていく！','だれか いる！ ピピ、いこう！',
+  'ほで とぶよ。ひだり・みぎで<br>ひかりの わを くぐろう',
+  'Bで ピピが かぜを てらすよ']);
+requestAnimationFrame(frame);
+})();
+</script>
+</body></html>

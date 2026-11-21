@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>かぜのえほん</title>
+<style>
+html,body{margin:0;height:100%;background:#e6d8b8;overflow:hidden;color:#3a3350;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
+#book{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box}
+#page{position:relative;width:min(100%,980px);height:min(100%,680px);background:#fbf3dc;border-radius:16px;box-shadow:0 6px 0 #cdbb92,0 16px 34px rgba(58,51,80,.28);
+  overflow:hidden;display:flex;flex-direction:column;transition:transform .28s ease,opacity .28s ease;transform-origin:left center}
+#page.turn{transform:perspective(1400px) rotateY(-28deg);opacity:0}
+#head{display:flex;justify-content:space-between;align-items:center;padding:8px 14px 0;font-weight:700;font-size:13px;color:#8a7f9c;min-height:22px}
+#art{width:100%;flex:1;min-height:0;display:block}
+#text{padding:8px 20px 6px;font-weight:700;font-size:clamp(15px,2.5vw,22px);line-height:1.75;text-align:center;min-height:3.6em;display:flex;align-items:center;justify-content:center}
+#btns{display:flex;gap:10px;justify-content:center;padding:4px 12px 14px;flex-wrap:wrap}
+button{font:700 clamp(14px,2.2vw,18px) inherit;font-family:inherit;color:#3a3350;background:#f2d04b;border:0;border-radius:999px;padding:9px 22px;box-shadow:0 3px 0 #c9a13b;cursor:pointer}
+button.sub{background:#fff;box-shadow:0 3px 0 #d8cdb0}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #c9a13b}
+#toc{position:absolute;inset:0;background:#fbf3dc;z-index:3;display:none;flex-direction:column;padding:16px 18px;box-sizing:border-box;overflow:auto}
+#toc h2{margin:0 0 10px;font-size:20px}
+#toclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.item{background:#fff;border-radius:12px;padding:9px 12px;font-weight:700;font-size:15px;box-shadow:0 2px 0 #d8cdb0;cursor:pointer;display:flex;gap:8px;align-items:center}
+.item small{color:#8a7f9c;font-size:11px;display:block;font-weight:700}
+.item.lock{opacity:.45;cursor:default}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+#frame{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:#fbf3dc;z-index:10}
+#quit{position:fixed;top:8px;right:8px;z-index:11;display:none;font-size:12px;padding:6px 12px;background:rgba(255,255,255,.85);box-shadow:0 2px 0 rgba(58,51,80,.25)}
+</style></head><body>
+<div id="book"><div id="page">
+  <div id="head"><span id="where"></span><span id="count"></span></div>
+  <canvas id="art"></canvas>
+  <div id="text"></div>
+  <div id="btns"></div>
+  <div id="toc"><h2>もくじ <small style="font-size:13px;color:#8a7f9c">すきな しょうを えらんで あそべるよ</small></h2><div id="toclist"></div><div style="margin-top:12px;text-align:center"><button class="sub" id="tocback">もどる</button></div></div>
+</div></div>
+<iframe id="frame" title="しょう"></iframe>
+<button id="quit" class="sub">えほんに もどる</button>
+<script>
+(()=>{
+'use strict';
+const PAL={sky:'#9fd8ff',paper:'#fbf3dc',ink:'#3a3350',tunic:'#3d74d9',scarf:'#e0483e',skin:'#f4cfa6',hair:'#6b4226',
+  boots:'#5a3b22',gold:'#f2d04b',pipi:'#ffffff',pipiLine:'#6ec3ff',grass:'#62b856',danger:'#ff4d6a',shard:'#fff07a'};
+function rr(c,x,y,w,h,r,fill){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fillStyle=fill;c.fill();}
+/* 2Dの ミナト。(x,y) は からだの ちゅうしん。たかさ やく 28px。face:'up'|'down'|'left'|'right'。o={moving, swing:0〜1, alpha} */
+function minato2D(c,x,y,face,t,o){
+  o=o||{};c.save();c.translate(Math.round(x),Math.round(y));c.globalAlpha=o.alpha==null?1:o.alpha;
+  c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(0,12,9,3.5,0,0,6.3);c.fill();
+  const s=o.moving?Math.sin(t*14):0,sw=o.swing?Math.sin(o.swing*Math.PI):0,d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[face]||[0,1];
+  const sword=()=>{if(!sw)return;c.save();c.rotate(Math.atan2(d[1],d[0]));const L=10+16*sw;c.fillStyle=PAL.gold;c.fillRect(7,-3.5,3,7);c.fillStyle='#eef3f8';c.fillRect(10,-2,L,4);
+    c.beginPath();c.moveTo(10+L,-2);c.lineTo(14+L,0);c.lineTo(10+L,2);c.fill();c.restore();};
+  if(face==='up')sword();
+  c.fillStyle=PAL.boots;c.fillRect(-6,7,4,5+(s>.3?-2:0));c.fillRect(2,7,4,5+(s<-.3?-2:0));
+  rr(c,-8,-3,16,12,3,PAL.tunic);c.fillStyle=PAL.gold;c.fillRect(-8,4,16,2);
+  c.fillStyle=PAL.skin;c.fillRect(-10,-1+s,3,6);c.fillRect(7,-1-s,3,6);
+  c.fillStyle=PAL.scarf;c.fillRect(-7,-5,14,4);if(face==='left')c.fillRect(5,-4,5,3);else if(face==='right')c.fillRect(-10,-4,5,3);else if(face==='up')c.fillRect(-2,-3,4,7);
+  rr(c,-7,-15,14,11,4,PAL.skin);
+  if(face==='up')rr(c,-7,-16,14,11,4,PAL.hair);
+  else{rr(c,-7,-16,14,6,3,PAL.hair);c.fillStyle=PAL.hair;if(face==='left')c.fillRect(3,-13,4,7);else if(face==='right')c.fillRect(-7,-13,4,7);else{c.fillRect(-7,-13,2,5);c.fillRect(5,-13,2,5);}
+    c.fillStyle='#22202a';if(face==='down'){c.fillRect(-4,-9,2,3);c.fillRect(2,-9,2,3);}else if(face==='left')c.fillRect(-5,-9,2,3);else c.fillRect(3,-9,2,3);}
+  if(face!=='up')sword();c.restore();
+}
+/* 2Dの ピピ（かみひこうき）。dir: 1=みぎむき, -1=ひだりむき。はば やく 22px */
+function pipi2D(c,x,y,t,dir){
+  c.save();c.translate(Math.round(x),Math.round(y+Math.sin(t*4)*2));c.scale(dir<0?-1:1,1);
+  c.fillStyle='rgba(0,0,0,.15)';c.beginPath();c.ellipse(0,16,7,2,0,0,6.3);c.fill();
+  c.fillStyle=PAL.pipi;c.strokeStyle=PAL.pipiLine;c.lineWidth=1.5;c.lineJoin='round';
+  c.beginPath();c.moveTo(12,0);c.lineTo(-10,-7);c.lineTo(-5,0);c.lineTo(-10,6);c.closePath();c.fill();c.stroke();
+  c.beginPath();c.moveTo(12,0);c.lineTo(-5,0);c.stroke();c.fillStyle=PAL.ink;c.fillRect(3,-3,2,2);c.restore();
+}
+const $=id=>document.getElementById(id);
+const CH=[null,
+ {name:'はじまりの村',d:'2D',by:'Claude Code',friend:'トト',col:'#4aa564',
+  intro:['かぜが とまり、せかいは たいらな えほんに なった。','ミナトの むらでも、ふうしゃは ぴたりと とまった まま。'],
+  after:['トトは ちいさな ふうしゃを、えほんの すみに そっと おいた。','トト「かぜが もどったら、これが まわるじゃろう」']},
+ {name:'くもの橋',d:'3D',by:'Grok Bot',friend:'モコ',col:'#ffa6c2',
+  intro:['ピピを ひろげると、ページが むくむくと ふくらんだ。','そらへ つづく、くもの はしが あらわれる。'],
+  after:['モコも ふうしゃを ひとつ。くもの いろの、ふわふわの ふうしゃ。']},
+ {name:'なみの海',d:'2D',by:'Muse',friend:'ナミ',col:'#f2c230',
+  intro:['ピピを たたむと、せかいは また えほんに もどる。','つぎの かけらは、ないだ うみの むこう。'],
+  after:['ナミ「うみの かぜも、きっと かえってくるよね」','きいろい ふうしゃが、3つめに ならんだ。']},
+ {name:'さばくの遺跡',d:'2D',by:'Gemini',friend:'サボ',col:'#4ea854',
+  intro:['うみを わたると、すなに うもれた ふるい しんでんが あった。'],
+  after:['サボは ねむたそうに、4つめの ふうしゃを さした。']},
+ {name:'かぜの洞窟',d:'2D',by:'Codex',friend:'オリ',col:'#4997cb',
+  intro:['さばくの おくの どうくつで、かぜが みちに まよっている。'],
+  after:['オリ「ピィ！ いそいで！ そらの しまが おちそうなんだ」','あおい ふうしゃを くわえて、オリは さきに とんでいった。']},
+ {name:'おちゆく島',d:'3D',by:'Codex',friend:'ナギ',col:'#e28a47',
+  intro:['どうくつを でて、ピピを ひろげる。','そらの しまが、ぐらりと かたむいて おちていく！'],
+  after:['ナギ「いとが とどいたとき、かぜを かんじたよ」','6つめの ふうしゃは、ナギの ふくと おなじ オレンジいろ。']},
+ {name:'ゆきやま',d:'3D',by:'Gemini',friend:'ユキノ',col:'#ff6b81',
+  intro:['ナギに てを ふって、ゆきの やまへ。','ふぶきの むこうで、つぎの かけらが ひかっている。'],
+  after:['ユキノ「こんど きょうそう しようね！」','あかい ふうしゃが、ゆきの うえに たった。']},
+ {name:'しずんだ森',d:'2D',by:'Grok Bot',friend:'ホノ',col:'#ffe45a',
+  intro:['やまを おりると、もりが くらやみに しずんでいた。','ピピを たたんで、えほんの もりへ。'],
+  after:['ホノの ふうしゃは、くらい ところで ぽうっと ひかる。','かけらは 8つ。のこりは、あと ひとつ。']},
+ {name:'あらしの目',d:'3D',by:'Claude Code',friend:'ゴウ',col:'#9a98ae',
+  intro:['さいごの かけらは、くろい あらしの まんなかに ある。','ピピ「いこう、ミナト。ぼくを ひろげて！」'],
+  after:['ゴウ「…ぼくの ふうしゃも、おいて いい？」','9つの ふうしゃが ならんだ。でも、まだ ひとつも まわらない。']},
+ {name:'そらの神殿',d:'3D',by:'Muse',friend:'ピピ',col:'#6ec3ff',
+  intro:['ミナトは ひとりで、そらの しんでんの かいだんを のぼる。'],
+  after:['すずが なり、かぜが もどった。','10の ふうしゃが、いっせいに まわりだす。']}];
+const PIPI_SCENE=[
+ {s:'bell',l:'9つの かけらを あわせる。ゴウも、みんなも、いきを のんだ。'},
+ {s:'bell',l:'……でも、すずは ならない。'},
+ {s:'pipi1',l:'ピピ「ミナト。さいごの ひとつは、ぼく なんだ」'},
+ {s:'pipi1',l:'ピピ「ぼくは、すずの かけらを つつんでいた かみ。<br>だから、たたむと えほん、ひろげると せかいに なれたんだ」'},
+ {s:'pipi2',l:'ピピは じぶんの かみを、そっと ほどいた。'},
+ {s:'pipi3',l:'ひかる かけらが ひとつ、ミナトの てに のこった。'},
+ {s:'pipi3',l:'ミナト「……いこう。ピピの ぶんまで、すずを ならすんだ」'}];
+const ENDING=[
+ {s:'end',l:'えほんの ページは、もう たいらじゃ ない。'},
+ {s:'end',l:'かぜは、みんなの ところへ かえっていった。<br>ピピは きょうも、ミナトの そばを とんでいる。'},
+ {s:'fin',l:'おしまい'}];
+/* ---- すすみかた ---- */
+const steps=[{t:'title'}];
+for(let n=1;n<=10;n++){
+  if(n===10)PIPI_SCENE.forEach(p=>steps.push({t:'story',ch:9,scene:p.s,line:p.l,where:'そらの しんでん'}));
+  CH[n].intro.forEach(l=>steps.push({t:'story',ch:n,scene:'intro',line:l}));
+  steps.push({t:'play',ch:n});
+  CH[n].after.forEach(l=>steps.push({t:'story',ch:n,scene:'after',line:l}));
+}
+ENDING.forEach(p=>steps.push({t:'story',ch:10,scene:p.s,line:p.l,where:'おわりに'}));
+steps.push({t:'credits'});
+const KEY='kaze-no-ehon-v1';
+let save={pos:0,cleared:0,sec:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.pos==='number'&&s.pos<steps.length)save=Object.assign(save,s);}catch(e){}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
+let pos=0,replay=0,playing=0,t=0,last=0,AC=null;
+function audio(){if(AC)return;try{const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}catch(e){}}
+function tone(f,d,type,v,delay){if(!AC)return;try{const tt=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.setValueAtTime(f,tt);
+  g.gain.setValueAtTime(v||0.05,tt);g.gain.exponentialRampToValueAtTime(0.0001,tt+d);o.connect(g);g.connect(AC.destination);o.start(tt);o.stop(tt+d+0.03);}catch(e){}}
+const flip=()=>{tone(520,.06);tone(700,.08,'triangle',.04,.05);};
+const chime=()=>[784,988,1175].forEach((f,i)=>tone(f,.25,'sine',.06,i*.1));
+/* ---- がめん ---- */
+const page=$('page'),text=$('text'),btns=$('btns'),frame=$('frame'),quit=$('quit'),art=$('art'),ctx=art.getContext('2d');
+function btn(label,fn,sub){const b=document.createElement('button');b.textContent=label;if(sub)b.className='sub';b.addEventListener('click',e=>{e.stopPropagation();audio();fn();});btns.appendChild(b);return b;}
+function cleared(){return save.cleared;}
+function show(){
+  const s=steps[pos];btns.innerHTML='';
+  $('count').textContent=cleared()?'ふうしゃ '+cleared()+' / 10':'';
+  if(s.t==='title'){
+    $('where').textContent='';
+    text.innerHTML='5つの AIが かいた、10しょうの ぼうけん';
+    if(save.pos>0&&save.pos<steps.length-1){btn('つづきから',()=>go(save.pos));btn('さいしょから',()=>{save={pos:0,cleared:0,sec:0};store();go(1);},true);}
+    else btn('はじめる',()=>go(1));
+    btn('すきな しょうを えらぶ',openToc,true);   /* いつでも すきな しょうから あそべる */
+  }else if(s.t==='story'){
+    $('where').textContent=s.where||('だい'+s.ch+'しょう　'+CH[s.ch].name);
+    text.innerHTML=s.line;
+    btn(steps[pos+1]&&steps[pos+1].t==='play'?'あそぶ':'つぎへ',next);
+    if(s.scene==='after'&&steps[pos-1].t==='play')chime();
+  }else if(s.t==='play'){
+    $('where').textContent='だい'+s.ch+'しょう　'+CH[s.ch].name;
+    text.innerHTML='よみこんでいます…';startChapter(s.ch);
+  }else if(s.t==='credits'){
+    $('where').textContent='つくった ひとたち';
+    const m=Math.floor(save.sec/60);
+    text.innerHTML='<span style="font-size:.8em;line-height:1.9">1・9しょう Claude Code　／　2・8しょう Grok Bot　／　3・10しょう Muse<br>4・7しょう Gemini　／　5・6しょう Codex　／　まとめ Claude　／　きかく Daimaru<br>あそんだ じかん：やく '+m+'ふん</span>';
+    btn('もくじ',openToc);btn('タイトルへ',()=>go(0),true);
+  }
+}
+function go(p){page.classList.add('turn');flip();setTimeout(()=>{pos=p;if(steps[p].t!=='title'&&steps[p].t!=='credits'||p===steps.length-1){save.pos=p;store();}show();page.classList.remove('turn');},260);}
+function next(){if(pos<steps.length-1)go(pos+1);}
+function startChapter(n){
+  playing=n;frame.src='ch'+n+'.html';frame.style.display='block';quit.style.display='block';
+  const f=()=>{try{frame.contentWindow.focus();}catch(e){}};frame.onload=()=>{f();setTimeout(f,400);};
+}
+function stopChapter(){playing=0;frame.style.display='none';quit.style.display='none';frame.src='about:blank';try{window.focus();}catch(e){}}
+window.addEventListener('message',e=>{
+  const d=e.data;if(!d||d.type!=='chapter-clear'||!playing||d.id!=='ch'+playing)return;
+  const n=playing;
+  setTimeout(()=>{stopChapter();
+    if(!save.done)save.done={};save.done[n]=1;store();
+    if(replay){replay=0;openToc();return;}
+    if(n>save.cleared)save.cleared=n;
+    go(pos+1);},900);
+});
+quit.addEventListener('click',()=>{stopChapter();if(replay){replay=0;openToc();}else{let p=pos;while(p>0&&steps[p].t!=='story')p--;go(p);}});
+function openToc(){
+  const L=$('toclist');L.innerHTML='';
+  for(let n=1;n<=10;n++){const ok=n<=cleared()||!!(save.done&&save.done[n]),d=document.createElement('div');d.className='item';
+    d.innerHTML='<span class="dot" style="background:'+CH[n].col+'"></span><span>'+n+'　'+CH[n].name+'<small>'+CH[n].d+'・'+CH[n].by+(ok?'　★クリア':'')+'</small></span>';
+    d.addEventListener('click',()=>{audio();$('toc').style.display='none';replay=n;startChapter(n);});
+    L.appendChild(d);}
+  $('toc').style.display='flex';
+}
+$('tocback').addEventListener('click',()=>{$('toc').style.display='none';});
+document.addEventListener('keydown',e=>{
+  if(playing||$('toc').style.display==='flex')return;
+  if(e.code==='Enter'||e.code==='Space'||e.code==='KeyZ'){audio();e.preventDefault();const b=btns.querySelector('button');if(b)b.click();}
+});
+/* ---- え ---- */
+let S=1,AW=480,AH=250;
+function fitArt(){const r=art.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);art.width=Math.max(2,Math.round(r.width*d));art.height=Math.max(2,Math.round(r.height*d));
+  S=Math.min(art.width/AW,art.height/AH);}
+window.addEventListener('resize',fitArt);
+function wheel(x,y,r,col,spin){
+  ctx.strokeStyle='#8a5a2b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+r*2.3);ctx.stroke();
+  ctx.save();ctx.translate(x,y);ctx.rotate(spin);
+  for(let k=0;k<4;k++){ctx.rotate(Math.PI/2);ctx.fillStyle=k%2?col:'#fff';ctx.strokeStyle=PAL.ink;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(r,0);ctx.lineTo(r*.55,-r*.6);ctx.closePath();ctx.fill();ctx.stroke();}
+  ctx.fillStyle=PAL.gold;ctx.beginPath();ctx.arc(0,0,r*.16,0,6.3);ctx.fill();ctx.restore();
+}
+function cloud(x,y,s,col){ctx.fillStyle=col||'#fff';for(const [dx,dy,r] of [[0,0,14],[-14,4,10],[14,4,11],[4,-7,10]]){ctx.beginPath();ctx.arc(x+dx*s,y+dy*s,r*s,0,6.3);ctx.fill();}}
+function shardAt(x,y,s){ctx.fillStyle='rgba(255,240,122,.4)';ctx.beginPath();ctx.arc(x,y,13*s+Math.sin(t*4)*2,0,6.3);ctx.fill();
+  ctx.fillStyle=PAL.shard;ctx.strokeStyle='#d9a92e';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y-10*s);ctx.lineTo(x+7*s,y);ctx.lineTo(x,y+10*s);ctx.lineTo(x-7*s,y);ctx.closePath();ctx.fill();ctx.stroke();}
+function backdrop(n,dim){
+  const sky={1:'#cfeccf',2:'#bfe4ff',3:'#8fd0f5',4:'#f6e2b0',5:'#5a4a70',6:'#a9d9ef',7:'#dbeaf8',8:'#26314f',9:'#4a4f78',10:'#d8f1ff'}[n]||PAL.paper;
+  ctx.fillStyle=sky;ctx.fillRect(0,0,AW,AH);
+  const g=y=>{ctx.beginPath();ctx.moveTo(0,AH);ctx.lineTo(0,y);ctx.quadraticCurveTo(AW*.3,y-26,AW*.55,y-6);ctx.quadraticCurveTo(AW*.8,y+12,AW,y-14);ctx.lineTo(AW,AH);ctx.fill();};
+  if(n===1){ctx.fillStyle='#a9d58c';g(170);ctx.fillStyle='#ead7b0';ctx.fillRect(372,96,22,60);ctx.fillStyle='#c8553d';ctx.beginPath();ctx.moveTo(366,96);ctx.lineTo(383,76);ctx.lineTo(400,96);ctx.fill();wheel(383,92,22,'#e4e0d0',save.cleared>=10?t*2:0);}
+  else if(n===2){cloud(90,70,1.3);cloud(380,56,1.1,'#eef4ff');ctx.fillStyle='#ffe7a3';for(let k=0;k<6;k++)ctx.fillRect(150+k*34,150-k*12+Math.sin(t*2+k)*3,28,9);cloud(240,214,2.6);}
+  else if(n===3){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;for(let y=120;y<AH;y+=24){ctx.beginPath();for(let x=0;x<=AW;x+=12)ctx.lineTo(x,y+Math.sin(x*.05+t*2+y)*3);ctx.stroke();}
+    ctx.fillStyle='#8a5a2b';ctx.beginPath();ctx.moveTo(330,160);ctx.lineTo(400,160);ctx.lineTo(388,176);ctx.lineTo(342,176);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(366,112);ctx.lineTo(366,156);ctx.lineTo(396,156);ctx.fill();}
+  else if(n===4){ctx.fillStyle='#e5b869';g(176);ctx.fillStyle='#b8864b';ctx.fillRect(330,96,90,70);ctx.fillStyle='#8c6030';ctx.fillRect(362,124,26,42);ctx.fillStyle='#d6a76a';ctx.beginPath();ctx.moveTo(322,96);ctx.lineTo(375,66);ctx.lineTo(428,96);ctx.fill();}
+  else if(n===5){ctx.fillStyle='#d3b5b2';ctx.beginPath();ctx.ellipse(AW/2,AH*.62,AW*.46,AH*.42,0,0,6.3);ctx.fill();ctx.fillStyle='#605472';for(let k=0;k<5;k++){ctx.beginPath();ctx.arc(250+k*36,110+((k*37)%60),10,0,6.3);ctx.fill();}}
+  else if(n===6){cloud(70,200,1.6);cloud(420,190,1.4,'#eef4ff');const dy=Math.sin(t*2)*4;ctx.save();ctx.translate(372,96+dy);ctx.rotate(.12+Math.sin(t*3)*.03);ctx.fillStyle='#b79292';ctx.beginPath();ctx.moveTo(-44,0);ctx.lineTo(44,0);ctx.lineTo(8,46);ctx.fill();ctx.fillStyle='#94bc91';ctx.fillRect(-46,-8,92,10);ctx.restore();
+    ctx.fillStyle='#94bc91';ctx.fillRect(40,178,150,12);ctx.fillStyle='#b79292';ctx.beginPath();ctx.moveTo(44,190);ctx.lineTo(186,190);ctx.lineTo(120,246);ctx.fill();}
+  else if(n===7){ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(180,AH);ctx.lineTo(330,56);ctx.lineTo(480,AH);ctx.fill();ctx.fillStyle='#c6dff2';ctx.beginPath();ctx.moveTo(330,56);ctx.lineTo(372,120);ctx.lineTo(310,104);ctx.fill();ctx.fillStyle='#f4fbff';g(190);
+    ctx.fillStyle='#fff';for(let k=0;k<26;k++)ctx.fillRect((k*71+t*30)%AW,(k*47+t*40)%AH,2,2);}
+  else if(n===8){ctx.fillStyle='#1b2a3c';g(182);ctx.fillStyle='#17323a';for(let k=0;k<9;k++){ctx.beginPath();ctx.arc(30+k*56,70+((k*29)%40),30,0,6.3);ctx.fill();}
+    const gl=ctx.createRadialGradient(360,150,4,360,150,70);gl.addColorStop(0,'rgba(255,190,90,.75)');gl.addColorStop(1,'rgba(255,190,90,0)');ctx.fillStyle=gl;ctx.fillRect(280,70,160,160);ctx.fillStyle='#6b4a2f';ctx.fillRect(358,150,4,26);ctx.fillStyle='#ff9a3c';ctx.beginPath();ctx.ellipse(360,144,5,8+Math.sin(t*14),0,0,6.3);ctx.fill();}
+  else if(n===9){ctx.fillStyle='#cfd8ee';ctx.beginPath();ctx.ellipse(AW/2,224,210,40,0,0,6.3);ctx.fill();const bx=350,by=96+Math.sin(t*1.6)*4;ctx.fillStyle='#3c3a55';for(const [dx,dy,r] of [[0,0,40],[-34,8,26],[34,8,26],[-18,-26,24],[18,-26,24]]){ctx.beginPath();ctx.arc(bx+dx,by+dy,r,0,6.3);ctx.fill();}
+    if(!dim){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by+6,15,0,6.3);ctx.fill();ctx.fillStyle='#1a1a2e';ctx.beginPath();ctx.arc(bx-3,by+9,7,0,6.3);ctx.fill();}}
+  else if(n===10){cloud(60,60,1.2);cloud(420,80,1.2);ctx.fillStyle='#cfc7b0';ctx.fillRect(250,168,200,60);ctx.fillRect(270,150,160,18);ctx.fillStyle='#b7ab8d';ctx.fillRect(318,60,8,92);ctx.fillRect(382,60,8,92);ctx.fillRect(310,56,88,9);
+    ctx.save();ctx.translate(354,66);ctx.rotate(dim?0:Math.sin(t*3)*.22);ctx.fillStyle='#8a5a2b';ctx.fillRect(-1.5,50,3,26);ctx.fillStyle='#b98a2c';ctx.fillRect(-4,2,8,10);ctx.fillStyle='#d9a441';ctx.beginPath();ctx.arc(0,32,22,0,7);ctx.fill();ctx.fillStyle='#f2c96a';ctx.beginPath();ctx.arc(-8,23,6,0,7);ctx.fill();ctx.fillStyle='#b98a2c';ctx.fillRect(-22,29,44,3);ctx.fillStyle='#5a3d12';ctx.fillRect(-12,41,24,3);ctx.beginPath();ctx.arc(-12,42.5,3.2,0,7);ctx.arc(12,42.5,3.2,0,7);ctx.fill();ctx.restore();}
+}
+function friend(x,y,n){const c=CH[n].col;ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(x,y+13,11,4,0,0,6.3);ctx.fill();
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,12,0,6.3);ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.3;ctx.stroke();ctx.fillStyle=PAL.ink;ctx.fillRect(x-5,y-3,2.4,3.4);ctx.fillRect(x+2.6,y-3,2.4,3.4);
+  ctx.font='700 11px sans-serif';ctx.textAlign='center';ctx.fillStyle=PAL.ink;ctx.fillText(CH[n].friend,x,y-18);}
+function draw(){
+  const s=steps[pos];
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=PAL.paper;ctx.fillRect(0,0,art.width,art.height);
+  ctx.setTransform(S,0,0,S,(art.width-AW*S)/2,(art.height-AH*S)/2);
+  ctx.save();ctx.beginPath();ctx.rect(0,0,AW,AH);ctx.clip();
+  const wind=save.cleared>=10&&(s.t==='credits'||s.ch===10&&(s.scene==='after'||s.scene==='end'||s.scene==='fin')||s.t==='title');
+  let pipi=true,mx=150,my=178;
+  if(s.t==='title'||s.t==='credits'){
+    ctx.fillStyle='#cfeccf';ctx.fillRect(0,0,AW,AH);ctx.fillStyle='#bfe4ff';ctx.fillRect(0,0,AW,120);cloud(90,56,1.2);cloud(390,70,1.4,'#f4f9ff');
+    ctx.fillStyle='#a9d58c';ctx.beginPath();ctx.moveTo(0,AH);ctx.lineTo(0,150);ctx.quadraticCurveTo(160,110,300,146);ctx.quadraticCurveTo(400,170,AW,134);ctx.lineTo(AW,AH);ctx.fill();
+    ctx.textAlign='center';ctx.fillStyle=PAL.ink;ctx.font='700 44px "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,sans-serif';
+    if(s.t==='title'){ctx.lineWidth=7;ctx.strokeStyle='#fff';ctx.lineJoin='round';ctx.strokeText('かぜのえほん',AW/2,92);ctx.fillText('かぜのえほん',AW/2,92);}
+    mx=AW/2-14;my=176;
+  }else{
+    const sc=s.scene||'intro';
+    const dim=(s.ch===10&&sc==='intro')||sc==='bell'||sc==='pipi1'||sc==='pipi2'||sc==='pipi3';
+    backdrop(sc==='bell'||sc.startsWith('pipi')?10:s.ch,dim);
+    if(sc==='after'&&s.ch<10)friend(mx+62,my-2,s.ch);
+    if(sc==='bell'){for(let k=0;k<9;k++)shardAt(214+k*16,128+Math.sin(t*2+k)*2,.55);}
+    if(sc==='pipi2'){pipi=false;const u=(Math.sin(t*1.5)+1)/2;ctx.save();ctx.translate(mx+34,my-40);ctx.rotate(u*.5);ctx.fillStyle='#fff';ctx.strokeStyle=PAL.pipiLine;ctx.lineWidth=1.5;ctx.fillRect(-16,-11,32,22);ctx.strokeRect(-16,-11,32,22);ctx.beginPath();ctx.moveTo(-16,-11);ctx.lineTo(16,11);ctx.stroke();ctx.restore();shardAt(mx+34,my-40,.7);}
+    if(sc==='pipi3'||(s.ch===10&&sc==='intro')){pipi=false;shardAt(mx+16,my-26,.8);}
+    if(sc==='fin'){ctx.textAlign='center';ctx.fillStyle=PAL.ink;ctx.font='700 30px sans-serif';}
+    if(s.ch===10&&(sc==='after'||sc==='end'||sc==='fin')){for(let n=1;n<=9;n++)friend(n<=4?24+(n-1)*36:214+(n-5)*36,n%2?152:136,n);mx=172;my=198;}
+  }
+  minato2D(ctx,mx,my,'down',t,{moving:false});
+  if(pipi)pipi2D(ctx,mx+26,my-30+Math.sin(t*2)*2,t,1);
+  // ふうしゃの ならび
+  const n=save.cleared;
+  for(let k=0;k<n;k++)wheel(AW-22-(n-1-k)*24,AH-34,9,CH[k+1].col,wind?t*(3+k*.3):0);
+  ctx.restore();
+}
+function frameLoop(ts){const dt=Math.min(.05,(ts-last)/1000||.016);last=ts;t+=dt;
+  if(playing&&!replay){save.sec+=dt;}
+  if(!playing){try{draw();}catch(e){if(window.console)console.error(e);}}
+  requestAnimationFrame(frameLoop);}
+setInterval(()=>{if(playing)store();},15000);
+fitArt();show();requestAnimationFrame(frameLoop);
+window.__book={steps,get pos(){return pos;},get save(){return save;},go};
+})();
+</script>
+</body></html>
