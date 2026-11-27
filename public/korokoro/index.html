@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ころころ つみき</title>
+<style>
+/* VOICE: あたたかい おもちゃ箱。小さな子にもやさしく、大きな字と大きなボタン
+   IDEA: 草はらに広げたピクニックシートの上で、木のつみきを転がしたボールで倒す
+   PICTURE: 画面いっぱいの3Dの原っぱ。赤白チェックのシート、色をぬった木のつみき、しま模様のボール
+   COLOUR and TYPE: 空の水色と草の緑が主役、シートのトマト色がアクセント。丸ゴシック（端末の文字）
+   LAYOUT: 上にステージ・番の人・倒した数、下にヒントと力メーター。お知らせは真ん中のカード */
+:root{color-scheme:light;--ink:#1d2b3a;--sub:#4a5a6a;--red:#e8473c;--card:#ffffffee;--line:#1d2b3a22}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#9bd8f0;overscroll-behavior:none}
+body{font:16px/1.5 "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,"Hiragino Sans",sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:space-between}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{background:var(--card);border-radius:999px;padding:8px 16px;font-weight:800;font-size:17px;box-shadow:0 3px 0 var(--line);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.pill small{font-weight:500;font-size:14px;color:var(--sub)}
+.dot{display:inline-block;vertical-align:middle;width:22px;height:22px;border-radius:50%;flex:none;border:3px solid #fff;box-shadow:0 0 0 2px var(--line)}
+.balls{display:flex;gap:4px}.balls i{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--red) 0 25%,#fff 0 50%,#3a86d8 0 75%,#ffc93c 0)}
+.balls i.used{opacity:.2}
+.grow{flex:1}
+a.btn{color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;pointer-events:auto}
+button{font:inherit;font-weight:800;color:var(--ink);border:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+.btn{background:#ffc93c;border-radius:20px;padding:14px 26px;font-size:20px;min-height:56px;box-shadow:0 5px 0 #c8902a}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c8902a}
+.btn.small{background:#fff;font-size:16px;min-height:44px;padding:8px 16px;border-radius:999px;box-shadow:0 3px 0 var(--line)}
+.btn.go{background:var(--red);color:#fff;box-shadow:0 5px 0 #a72c24}
+.btn:focus-visible{outline:4px solid #3a86d8;outline-offset:3px}
+.scores{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.scores span{background:#ffffffcc;border-radius:999px;padding:3px 12px 3px 6px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px}
+.scores .dot{width:16px;height:16px;border-width:2px}
+.scores span.now{background:#fff;box-shadow:0 0 0 3px #ffc93c}
+.bottom{display:flex;flex-direction:column;align-items:center;gap:8px}
+#hint{background:var(--card);border-radius:16px;padding:8px 16px;font-size:16px;font-weight:500;text-align:center;max-width:560px;box-shadow:0 3px 0 var(--line)}
+.meter{width:min(420px,80vw);height:22px;background:#ffffffaa;border-radius:999px;overflow:hidden;border:3px solid #fff;box-shadow:0 2px 0 var(--line);opacity:0;transition:opacity .2s}
+.meter.on{opacity:1}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#49b265,#ffc93c 60%,var(--red));border-radius:999px}
+#toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);font-size:clamp(30px,7vw,52px);font-weight:800;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke;text-shadow:0 4px 0 var(--ink);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:#1d2b3a40;z-index:5}
+#ov.on{display:flex}
+.card{background:#fff;border-radius:28px;padding:clamp(20px,4vw,34px);width:min(520px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 8px 0 #1d2b3a33}
+.card h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 6px;color:var(--red);text-wrap:balance}
+.card h2{font-size:clamp(24px,5.5vw,32px);line-height:1.15;margin:0 0 8px;text-wrap:balance}
+.card p{margin:6px 0 14px;color:var(--sub);font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
+.num{width:72px;height:72px;font-size:32px;border-radius:22px;background:#eef6fb;box-shadow:0 5px 0 #c9dbe6}
+.num.sel{background:#3a86d8;color:#fff;box-shadow:0 5px 0 #245d9c}
+.who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 16px}
+.who span{display:flex;align-items:center;gap:6px;font-weight:800;background:#f4f7f9;border-radius:999px;padding:6px 14px 6px 8px}
+.big{font-size:clamp(44px,12vw,72px);font-weight:800;line-height:1;color:var(--red);margin:6px 0}
+.rank{list-style:none;padding:0;margin:10px 0 18px;text-align:left}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;font-weight:800;font-size:20px}
+.rank li:nth-child(odd){background:#f4f7f9}
+.rank b{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rank svg{flex:none}
+#err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:20px;font-weight:800;background:#9bd8f0}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media (max-width:600px){.pill{font-size:15px;padding:6px 12px}.pill small{font-size:13px}#hint{font-size:14px}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="ゲームの がめん"></canvas>
+<div id="hud">
+  <div>
+    <div class="bar">
+      <div class="pill"><small id="stN">1/4</small><span id="stName">つみきの タワー</span></div>
+      <div class="pill"><i class="dot" id="whoDot"></i><span id="whoName">うさぎ さん</span><span class="balls" id="balls"></span></div>
+      <div class="pill"><small>たおれた</small><span id="cnt">0 / 0</span></div>
+      <div class="grow"></div>
+      <a class="btn small" id="backB" href="/">もどる</a>
+      <button class="btn small" id="soundB" aria-pressed="true">おと あり</button>
+      <button class="btn small" id="resetB">やりなおし</button>
+    </div>
+    <div class="scores" id="scores"></div>
+  </div>
+  <div class="bottom">
+    <div class="meter" id="meter"><i id="pw"></i></div>
+    <div id="hint">ゆびで おさえて ねらってね。ながく おすと つよく ころがるよ</div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="ov"><div class="card" id="card"></div></div>
+<div id="err">ゲームを よみこめませんでした。<br>もういちど ひらいてね。</div>
+
+<script>setTimeout(()=>{if(!window.__ready)document.getElementById('err').style.display='flex'},15000)</script>
+<script type="importmap">
+{"imports":{
+ "three":"./vendor/three.module.js",
+ "three/addons/":"./vendor/addons/",
+ "cannon-es":"./vendor/cannon-es.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $ = id => document.getElementById(id);
+const PEOPLE = [
+  {name:'うさぎ', color:'#ff7aa8'}, {name:'くま', color:'#b5793f'},
+  {name:'ねこ', color:'#ff9f2e'}, {name:'ぺんぎん', color:'#3f5fa8'}];
+const STAGES = [
+  {name:'つみきの タワー', build:buildTower, cam:[0,5.2,13.5], look:[0,0.7,0]},
+  {name:'くねくね ドミノ', build:buildDomino, cam:[0,8.5,11.5], look:[0,0,-1.2]},
+  {name:'ならんだ ピン', build:buildPins, cam:[0,4.6,12.5], look:[0,0.4,-0.5]},
+  {name:'つみきの おやま', build:buildPyramid, cam:[0,5.2,13.5], look:[0,1,-1]}];
+const BALL_R = 0.42, START = new THREE.Vector3(0, BALL_R, 6.8), BALLS_PER_TURN = 2;
+
+/* ---------- 見た目 ---------- */
+const cv = $('cv');
+const renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.anisotropy = 4; return t;
+}
+scene.background = canvasTex(4, 256, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5dbde6'); gr.addColorStop(.62, '#bfe8f5'); gr.addColorStop(1, '#e6f6ec');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+scene.fog = new THREE.Fog(0xcdeedd, 32, 80);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6f9a55, 1.5));
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
+sun.position.set(7, 14, 9); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, {left:-9, right:9, top:10, bottom:-10, near:1, far:40});
+sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
+scene.add(sun);
+
+const grassTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#7cc36a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = Math.random() < .5 ? '#6fb85e' : '#8ccf78';
+    g.fillRect(Math.random() * w, Math.random() * h, 2, 3);
+  }
+}, 40, 40);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({map:grassTex, roughness:1}));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const matTex = canvasTex(256, 256, (g, w, h) => {
+  const s = w / 4;
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    g.fillStyle = (x + y) % 2 ? '#fff6ee' : '#e8574d'; g.fillRect(x * s, y * s, s, s);
+  }
+  g.globalAlpha = .18; g.fillStyle = '#e8574d';
+  for (let i = 0; i < 4; i++) { g.fillRect(i * s, 0, s, h); g.fillRect(0, i * s, w, s); }
+  g.globalAlpha = 1;
+}, 2.5, 4);
+const mat = new THREE.Mesh(new THREE.PlaneGeometry(10, 17), new THREE.MeshStandardMaterial({map:matTex, roughness:.9}));
+mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.006, 0); mat.receiveShadow = true; scene.add(mat);
+
+/* 遠くの木と雲 */
+{
+  const trunkG = new THREE.CylinderGeometry(.25, .35, 2, 8), leafG = new THREE.IcosahedronGeometry(1.8, 1);
+  const trunkM = new THREE.MeshStandardMaterial({color:0x8a5a34, roughness:1});
+  const leafM = [0x3f9d4f, 0x56b35c, 0x2f8a48].map(c => new THREE.MeshStandardMaterial({color:c, roughness:.9, flatShading:true}));
+  [[-14,-18],[-9,-26],[-3,-30],[5,-27],[11,-21],[17,-14],[-19,-8],[21,-30]].forEach(([x,z], i) => {
+    const t = new THREE.Mesh(trunkG, trunkM); t.position.set(x, 1, z); scene.add(t);
+    const l = new THREE.Mesh(leafG, leafM[i % 3]); l.position.set(x, 3.4, z); l.scale.setScalar(1 + (i % 3) * .25); scene.add(l);
+  });
+  const cloudM = new THREE.MeshStandardMaterial({color:0xffffff, roughness:1, emissive:0xffffff, emissiveIntensity:.35});
+  const cg = new THREE.SphereGeometry(1, 12, 8);
+  [[-16,13,-45],[0,16,-55],[18,12,-48]].forEach(([x,y,z]) => {
+    [[0,0,2.6],[2.4,-.5,2],[-2.4,-.6,1.8],[1,1,1.8]].forEach(([dx,dy,s]) => {
+      const m = new THREE.Mesh(cg, cloudM); m.position.set(x + dx, y + dy, z); m.scale.set(s * 1.3, s, s); scene.add(m);
+    });
+  });
+}
+
+const woodTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = `rgba(120,78,40,${.05 + Math.random() * .08})`; g.lineWidth = 1 + Math.random() * 3;
+    g.beginPath(); const y0 = Math.random() * h;
+    for (let x = 0; x <= w; x += 16) g.lineTo(x, y0 + Math.sin(x / 40 + i) * 6);
+    g.stroke();
+  }
+});
+const matCache = {}, geoCache = {};
+const paint = c => matCache[c] ||= new THREE.MeshStandardMaterial({color:c, map:woodTex, roughness:.55});
+const COLORS = [0xe8473c, 0xffc93c, 0x3a86d8, 0x49b265, 0xff8a3d, 0x9b6bd6];
+
+const ballTex = canvasTex(256, 128, (g, w, h) => {
+  ['#e8473c','#ffffff','#3a86d8','#ffffff','#ffc93c','#ffffff','#49b265','#ffffff'].forEach((c, i) => {
+    g.fillStyle = c; g.fillRect(i * w / 8, 0, w / 8 + 1, h);
+  });
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
+});
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), new THREE.MeshStandardMaterial({map:ballTex, roughness:.35}));
+ballMesh.castShadow = true; scene.add(ballMesh);
+
+/* ねらいの矢印と的 */
+const arrow = new THREE.Group();
+{
+  const sh = new THREE.Shape();
+  sh.moveTo(-.16, 0); sh.lineTo(.16, 0); sh.lineTo(.16, -.75); sh.lineTo(.42, -.75); sh.lineTo(0, -1); sh.lineTo(-.42, -.75); sh.lineTo(-.16, -.75); sh.closePath();
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.9, depthWrite:false}));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.03; arrow.add(m);
+}
+arrow.visible = false; scene.add(arrow);
+const ring = new THREE.Mesh(new THREE.RingGeometry(.35, .5, 32), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.8, depthWrite:false}));
+ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
+
+/* ---------- 物理 ---------- */
+const world = new CANNON.World({gravity:new CANNON.Vec3(0, -9.82, 0)});
+world.broadphase = new CANNON.SAPBroadphase(world);
+world.allowSleep = true;
+world.solver.iterations = 12;
+const mGround = new CANNON.Material('g'), mPiece = new CANNON.Material('p'), mBall = new CANNON.Material('b'), mDomino = new CANNON.Material('d');
+world.addContactMaterial(new CANNON.ContactMaterial(mGround, mPiece, {friction:.7, restitution:.05}));
+world.addContactMaterial(new CANNON.ContactMaterial(mPiece, mPiece, {friction:.45, restitution:.05}));
+world.addContactMaterial(new CANNON.ContactMaterial(mBall, mGround, {friction:.4, restitution:.2}));
+world.addContactMaterial(new CANNON.ContactMaterial(mBall, mPiece, {friction:.3, restitution:.3}));
+/* ドミノどうしは すべりやすく しないと、もたれかかって とまってしまう */
+world.addContactMaterial(new CANNON.ContactMaterial(mGround, mDomino, {friction:.7, restitution:.05}));
+world.addContactMaterial(new CANNON.ContactMaterial(mDomino, mDomino, {friction:.01, restitution:.05}));
+world.addContactMaterial(new CANNON.ContactMaterial(mBall, mDomino, {friction:.3, restitution:.3}));
+const groundBody = new CANNON.Body({mass:0, material:mGround, shape:new CANNON.Plane()});
+groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(groundBody);
+
+const ball = new CANNON.Body({mass:4, material:mBall, shape:new CANNON.Sphere(BALL_R), linearDamping:.12, angularDamping:.3});
+ball.allowSleep = false; world.addBody(ball);
+
+let pieces = [];
+function addPiece(shape, mesh, mass, x, y, z, rotY, limits, material = mPiece) {
+  const b = new CANNON.Body({mass, material, shape, linearDamping:.02, angularDamping:.06});
+  b.position.set(x, y, z); b.quaternion.setFromEuler(0, rotY, 0);
+  b.sleepSpeedLimit = .06; b.sleepTimeLimit = 1;
+  world.addBody(b); b.sleep();
+  b.addEventListener('collide', onHit);
+  mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  pieces.push({body:b, mesh, p0:b.position.clone(), q0:b.quaternion.clone(), ...limits});
+}
+function box(w, h, d, x, y, z, rotY, color, material) {
+  const k = `${w},${h},${d}`;
+  const g = geoCache[k] ||= new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * .12);
+  addPiece(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)), new THREE.Mesh(g, paint(color)),
+    w * h * d * 0.9, x, y, z, rotY, {move:.6, drop:.25}, material);
+}
+let pinGeo = null, pinMats = null;
+function pin(x, z) {
+  if (!pinGeo) {
+    const pts = [[0,0],[.19,0],[.21,.18],[.2,.42],[.12,.62],[.1,.7],[.15,.84],[.12,.96],[0,1]].map(([r,y]) => new THREE.Vector2(r, y - .5));
+    pinGeo = new THREE.LatheGeometry(pts, 20);
+    pinMats = new THREE.MeshStandardMaterial({color:0xffffff, roughness:.35});
+  }
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(pinGeo, pinMats); body.castShadow = true; g.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.105, .105, .07, 16), paint(0xe8473c)); band.position.y = .2; g.add(band);
+  addPiece(new CANNON.Cylinder(.13, .2, 1, 10), g, .35, x, .5, z, 0, {move:.5, drop:.3});
+}
+function buildTower() {
+  for (let i = 0; i < 7; i++) {
+    const y = .15 + i * .302, c = COLORS[i % COLORS.length];
+    for (let j = -1; j <= 1; j++) {
+      if (i % 2 === 0) box(1.5, .3, .48, 0, y, j * .5, 0, c);
+      else box(.48, .3, 1.5, j * .5, y, 0, 0, c);
+    }
+  }
+}
+function buildDomino() {
+  const pts = [];
+  for (let i = 0; i <= 400; i++) { const t = i / 400; pts.push([1.4 * Math.sin(t * Math.PI * 1.5), 3.2 - 10.5 * t]); }
+  let acc = 0, next = 0, n = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, z0] = pts[i - 1], [x1, z1] = pts[i];
+    acc += Math.hypot(x1 - x0, z1 - z0);
+    if (acc >= next) {
+      box(.6, 1.3, .14, x1, .65, z1, Math.atan2(x1 - x0, z1 - z0), COLORS[n % COLORS.length], mDomino);
+      next += .7; n++;
+    }
+  }
+}
+function buildPins() {
+  for (let r = 0; r < 4; r++) for (let j = 0; j <= r; j++) pin((j - r / 2) * .72, .6 - r * .64);
+}
+function buildPyramid() {
+  for (let i = 0; i < 5; i++) {
+    const n = 5 - i;
+    for (let j = 0; j < n; j++) box(.7, .7, .7, (j - (n - 1) / 2) * .72, .35 + i * .702, -1, 0, COLORS[(i + j) % COLORS.length]);
+  }
+}
+function clearPieces() {
+  for (const p of pieces) { world.removeBody(p.body); scene.remove(p.mesh); }
+  pieces = [];
+}
+const UP = new CANNON.Vec3(0, 1, 0), tmpA = new CANNON.Vec3(), tmpB = new CANNON.Vec3();
+function fallen(p) {
+  const b = p.body;
+  b.quaternion.vmult(UP, tmpA); p.q0.vmult(UP, tmpB);
+  return tmpA.dot(tmpB) < .8 || Math.hypot(b.position.x - p.p0.x, b.position.z - p.p0.z) > p.move || b.position.y < p.p0.y - p.drop;
+}
+const countFallen = () => pieces.reduce((n, p) => n + (fallen(p) ? 1 : 0), 0);
+
+/* ---------- おと ---------- */
+let ac = null, soundOn = true, lastHit = 0;
+function initAudio() {
+  if (ac || !soundOn) return;
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
+}
+function tone(freq, vol, len, type = 'triangle') {
+  if (!ac || !soundOn) return;
+  try {
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * .6, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .02);
+  } catch (e) {}
+}
+function onHit(e) {
+  const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
+  const now = performance.now();
+  if (v < .8 || now - lastHit < 45) return;
+  lastHit = now; tone(500 + Math.random() * 500, Math.min(.25, v * .04), .09);
+}
+function fanfare() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .18, .25, 'square'), i * 120)); }
+
+/* ---------- ゲームの すすみかた ---------- */
+const S = {phase:'setup', n:2, players:[], stage:0, turn:0, balls:BALLS_PER_TURN, t:0, aiming:false, hold:0, power:0};
+const dir = new THREE.Vector3(0, 0, -1), target = new THREE.Vector3();
+
+function resetBall() {
+  ball.position.set(START.x, START.y, START.z);
+  ball.velocity.setZero(); ball.angularVelocity.setZero(); ball.quaternion.set(0, 0, 0, 1);
+}
+function buildStage() {
+  clearPieces(); STAGES[S.stage].build(); resetBall();
+  S.balls = BALLS_PER_TURN; placeCamera(); hud();
+}
+function placeCamera() {
+  const st = STAGES[S.stage], w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  const k = Math.min(2.1, Math.max(1, 1.25 / camera.aspect)) ** .8;
+  const look = new THREE.Vector3(...st.look);
+
+  camera.position.copy(new THREE.Vector3(...st.cam).sub(look).multiplyScalar(k).add(look));
+  camera.lookAt(look);
+  /* たて画面では けしきを すこし 下に ずらして、下の あきを へらす */
+  if (camera.aspect < 1) camera.setViewOffset(w, h, 0, -h * .14 * (1 - camera.aspect), w, h); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', placeCamera);
+
+function hud() {
+  const p = S.players[S.turn] || {name:'', color:'#fff'};
+  $('stN').textContent = `${S.stage + 1}/${STAGES.length}`;
+  $('stName').textContent = STAGES[S.stage].name;
+  $('whoDot').style.background = p.color;
+  $('whoName').textContent = p.name ? `${p.name} さん` : '';
+  $('balls').innerHTML = Array.from({length:BALLS_PER_TURN}, (_, i) => `<i class="${i < BALLS_PER_TURN - S.balls ? 'used' : ''}"></i>`).join('');
+  $('cnt').textContent = `${countFallen()} / ${pieces.length}`;
+  $('scores').innerHTML = S.players.map((q, i) => `<span class="${i === S.turn ? 'now' : ''}"><i class="dot" style="background:${q.color}"></i>${q.name} ${q.score}てん</span>`).join('');
+}
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1300); }
+function show(html) { $('card').innerHTML = html; $('ov').classList.add('on'); const b = $('card').querySelector('button.go'); if (b) b.focus({preventScroll:true}); }
+function hide() { $('ov').classList.remove('on'); }
+const dot = c => `<i class="dot" style="background:${c}"></i>`;
+
+function setupScreen() {
+  S.phase = 'setup';
+  show(`<h1>ころころ つみき</h1>
+    <p>ボールを ころがして、つみきや ドミノを たおそう。<br>たおした かずが てんすうに なるよ。</p>
+    <h2>なんにんで あそぶ？</h2>
+    <div class="row">${[1,2,3,4].map(n => `<button class="num ${n === S.n ? 'sel' : ''}" data-n="${n}">${n}</button>`).join('')}</div>
+    <div class="who">${PEOPLE.slice(0, S.n).map(p => `<span>${dot(p.color)}${p.name} さん</span>`).join('')}</div>
+    <button class="btn go" id="startB">はじめる</button>
+    <p style="margin-top:18px"><a href="/" style="color:#3a86d8;font-weight:800">しょうぎどうじょうに もどる</a></p>`);
+  $('card').querySelectorAll('.num').forEach(b => b.onclick = () => { S.n = +b.dataset.n; setupScreen(); });
+  $('startB').onclick = () => { initAudio(); startGame(); };
+}
+function startGame() {
+  S.players = PEOPLE.slice(0, S.n).map(p => ({...p, score:0, best:0}));
+  S.stage = 0; S.turn = 0; buildStage(); turnScreen();
+}
+function turnScreen() {
+  const p = S.players[S.turn];
+  S.phase = 'wait'; hud();
+  show(`<p>だい ${S.stage + 1} ステージ</p><h2>${STAGES[S.stage].name}</h2>
+    <div class="who" style="margin-top:14px"><span style="font-size:22px">${dot(p.color)}${p.name} さんの ばん</span></div>
+    <p>ボールは ${BALLS_PER_TURN}かい なげられるよ</p>
+    <button class="btn go" id="goB">あそぶ</button>`);
+  $('goB').onclick = () => { hide(); S.phase = 'aim'; initAudio(); };
+}
+function throwBall() {
+  const sp = 6.5 + S.power * 13.5;
+  ball.velocity.set(dir.x * sp, 0, dir.z * sp);
+  ball.angularVelocity.set(dir.z * sp / BALL_R, 0, -dir.x * sp / BALL_R);
+  S.phase = 'roll'; S.t = 0; S.balls--; arrow.visible = ring.visible = false;
+  $('meter').classList.remove('on'); hud(); tone(300, .15, .15, 'sine');
+}
+function settled() {
+  if (S.t < .8) return false;
+  if (S.t > 7) return true;
+  const out = Math.abs(ball.position.x) > 18 || Math.abs(ball.position.z) > 22;
+  if (!out && ball.velocity.length() > .25) return false;
+  return pieces.every(p => p.body.sleepState === CANNON.Body.SLEEPING || p.body.velocity.length() < .2);
+}
+function endBall() {
+  if (S.balls > 0) {
+    const f = countFallen();
+    if (f === pieces.length) return endTurn();
+    resetBall(); S.phase = 'aim'; hud(); toast('もう いっかい！');
+  } else endTurn();
+}
+function endTurn() {
+  S.phase = 'result';
+  const f = countFallen(), all = f === pieces.length, pts = f * 10 + (all ? 50 : 0), p = S.players[S.turn];
+  p.score += pts; hud();
+  if (all) fanfare(); else tone(660, .15, .3, 'sine');
+  const last = S.turn === S.players.length - 1 && S.stage === STAGES.length - 1;
+  show(`<h2>${dot(p.color)} ${p.name} さん</h2>
+    <p>${pieces.length}こ のうち</p><div class="big">${f}こ</div><p>たおしたよ！</p>
+    ${all ? '<h2 style="color:#e8473c">ぜんぶ たおした！ +50てん</h2>' : ''}
+    <h2>+${pts}てん</h2>
+    <button class="btn go" id="nextB">${last ? 'けっかを みる' : 'つぎへ'}</button>`);
+  $('nextB').onclick = nextTurn;
+}
+function nextTurn() {
+  S.turn++;
+  if (S.turn >= S.players.length) { S.turn = 0; S.stage++; }
+  if (S.stage >= STAGES.length) return finalScreen();
+  buildStage(); turnScreen();
+}
+const crown = `<svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><path d="M2 20 L4 6 L10 12 L15 3 L20 12 L26 6 L28 20 Z" fill="#ffc93c" stroke="#c8902a" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="3" r="2.2" fill="#e8473c"/></svg>`;
+function finalScreen() {
+  S.phase = 'final'; S.stage = STAGES.length - 1;
+  const list = [...S.players].sort((a, b) => b.score - a.score), top = list[0].score;
+  fanfare();
+  show(`<h1>おしまい！</h1><p>みんな よく がんばったね</p>
+    <ol class="rank">${list.map(p => `<li>${p.score === top ? crown : '<svg width="30" height="24" aria-hidden="true"></svg>'}${dot(p.color)}${p.name} さん<b>${p.score}てん</b></li>`).join('')}</ol>
+    <div class="row"><button class="btn go" id="againB">もういちど</button><button class="btn" id="setB">にんずうを かえる</button></div>`);
+  $('againB').onclick = startGame; $('setB').onclick = setupScreen;
+}
+
+$('resetB').onclick = () => {
+  if (S.phase !== 'aim' && S.phase !== 'roll') return;
+  S.aiming = false; arrow.visible = ring.visible = false; $('meter').classList.remove('on');
+  buildStage(); S.phase = 'aim'; toast('やりなおし');
+};
+$('soundB').onclick = () => {
+  soundOn = !soundOn; $('soundB').textContent = soundOn ? 'おと あり' : 'おと なし';
+  $('soundB').setAttribute('aria-pressed', soundOn); if (soundOn) initAudio();
+};
+
+/* ---------- ゆびで ねらう ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function aimAt(e) {
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (!ray.ray.intersectPlane(plane, target)) return;
+  dir.set(target.x - ball.position.x, 0, target.z - ball.position.z);
+  if (dir.z > -.6) dir.z = -.6;
+  dir.normalize();
+  const ang = Math.atan2(dir.x, -dir.z), lim = 1;
+  if (Math.abs(ang) > lim) dir.set(Math.sin(lim) * Math.sign(ang), 0, -Math.cos(lim));
+  ring.position.set(target.x, .03, target.z);
+}
+cv.addEventListener('pointerdown', e => {
+  if (S.phase !== 'aim') return;
+  e.preventDefault(); initAudio();
+  S.aiming = true; S.hold = 0; aimAt(e);
+  arrow.visible = ring.visible = true; $('meter').classList.add('on');
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener('pointermove', e => { if (S.aiming) aimAt(e); });
+cv.addEventListener('pointerup', () => { if (S.aiming && S.phase === 'aim') { S.aiming = false; throwBall(); } });
+cv.addEventListener('pointercancel', () => { S.aiming = false; arrow.visible = ring.visible = false; $('meter').classList.remove('on'); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- まいフレーム ---------- */
+const clock = new THREE.Clock();
+let hudT = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), .05);
+  world.step(1 / 90, dt, 4);
+  ballMesh.position.copy(ball.position); ballMesh.quaternion.copy(ball.quaternion);
+  for (const p of pieces) { p.mesh.position.copy(p.body.position); p.mesh.quaternion.copy(p.body.quaternion); }
+  if (S.aiming) {
+    S.hold += dt; S.power = Math.min(1, .2 + S.hold / 1.4);
+    $('pw').style.width = (S.power * 100).toFixed(0) + '%';
+    arrow.position.set(ball.position.x, 0, ball.position.z);
+    arrow.rotation.y = Math.atan2(dir.x, dir.z);
+    arrow.scale.set(1, 1, 1.4 + S.power * 3.2);
+    ring.scale.setScalar(1 + Math.sin(performance.now() / 150) * .08);
+  }
+  if (S.phase === 'roll') { S.t += dt; if (settled()) endBall(); }
+  if ((hudT += dt) > .25 && (S.phase === 'roll' || S.phase === 'aim')) { hudT = 0; $('cnt').textContent = `${countFallen()} / ${pieces.length}`; }
+  renderer.render(scene, camera);
+}
+buildStage(); setupScreen(); frame();
+window.__ready = true;
+}
+</script>
+</body>
+</html>

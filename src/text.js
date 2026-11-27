@@ -113,6 +113,7 @@ export const T = {
     island: 'かぞくの島',
     islandUrl: 'https://kazoku-no-shima.pages.dev',
     kaze: 'かぜのえほん（ぼうけん）',
+    korokoro: 'ころころ つみき',
     boardHeading: 'ボードゲーム',
     chess: 'チェス',
     go: '囲碁（9路盤）',

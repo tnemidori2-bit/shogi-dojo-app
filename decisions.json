@@ -463,6 +463,20 @@
       "source": "満さんの指示（公開前の秘密情報の確認のあと）",
       "problem": "チェスの Stockfish と 将棋「ほんき」の やねうら王 が GPL-3.0 のため、リポジトリを公開（public）にする。公開前に調べると、秘密情報は無かったが、全32コミットの作者メールが本物のアドレスで、テスト用データに実名の名前があった",
       "decision": "履歴を git filter-branch で書き換え（作者・記録者のメールを GitHub の noreply 〈数字のID+ユーザー名@users.noreply.github.com〉に、tools/backup.test.mjs の名前を架空の名前に）。強制 push だと古い履歴が GitHub に残る可能性があるので、満さんが GitHub Desktop で新しい非公開リポジトリ shogi-dojo-app を作って（Publish repository）送った。Cloudflare Pages は、プロジェクトを消さずに、設定の Git リポジトリの「切断」→「接続」でつなぎ先だけを替えた（先に仮のプロジェクトで試し、切断のあとに接続できることを確かめた）。URL（shogi-dojo.pages.dev）も iPad の記録も変わらず、止まった時間も無かった。Cloudflare の新しい画面の「Continue with GitHub」は Pages ではなく Workers を作るので、Pages は『レガシー Pages ワークフロー』の入口から作る。バックアップは ~/game/shogi-dojo-backup-20261113（作業ツリーと全履歴の bundle）。このパソコンの git の user.email も noreply に変えた。同じ日に全部済んだ：仮のプロジェクト shogi-dojo-app の削除、GitHub の Cloudflare アプリから古い shogi-dojo を外す、古い shogi-dojo の削除、shogi-dojo-app を public にした（公開の前に、GitHub の Keep my email addresses private と Block command line pushes that expose my email を On にした。公開後、ログインなしで取り出して、34コミット・メールは noreply だけ・旧メールと実名と秘密の形は0件を確認）。画面のソース表示のURLも shogi-dojo-app に直した"
+    },
+    {
+      "id": "2026-11-27-add-korokoro",
+      "date": "2026-11-27",
+      "title": "「ころころ つみき」をゲーム選択の「ほかの あそび」に追加",
+      "source": "満さんの依頼（「将棋道場で見れるようにしてほしい」）",
+      "problem": "Claudeで作った3D物理ゲーム「ころころ つみき」（three.js と cannon-es、1枚のHTML）を将棋道場から遊べるようにしたい。公開側は _headers で Cross-Origin-Embedder-Policy: require-corp を付けているので、CDN やフォントの外部読み込みは止まるおそれがあり、「外部通信は自分の /data だけ」の決まりもある",
+      "decision": "かぜのえほんと同じく public/korokoro/ に静的ファイルとして置き、ゲーム選択からリンクで開く。three.js 0.170.0（three.module.js と RoundedBoxGeometry.js）と cannon-es 0.20.0 は npm から取り出して public/korokoro/vendor/ に入れ、import map で読む。Google フォントはやめて端末の丸ゴシックにした。ゲームの中に「もどる」（/ へ）を置いた。点数などは保存しない",
+      "files": [
+        "public/korokoro/index.html",
+        "public/korokoro/vendor/",
+        "src/screens/gamepick.js",
+        "src/text.js"
+      ]
     }
   ]
 }

@@ -24,6 +24,7 @@ export function mountGamePick(root, nav) {
       <div class="pick-head">${g.otherHeading}</div>
       <button class="pick" type="button" data-link="${g.islandUrl}"><span class="emoji">🏝</span>${g.island}</button>
       <button class="pick" type="button" data-link="kaze/index.html"><span class="emoji">🍃</span>${g.kaze}</button>
+      <button class="pick" type="button" data-link="korokoro/index.html"><span class="emoji">🧱</span>${g.korokoro}</button>
     </div>
     <div class="pick-vs hidden">
       <div class="opt-title"></div>

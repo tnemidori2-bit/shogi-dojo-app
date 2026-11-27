@@ -20,6 +20,7 @@
 - オセロ・五目に初級レッスン（5本ずつ）を追加、七並べ・スピード・UNO を追加（2026-11-06）。CPU5段階とあわせて公開済み。コミット 038bbb4・34f8d92・80aff95。レッスンは screens/boardlesson.js と games/lessons.js、カードは src/cards/ と screens/cardgames.js、テストは tools/cards.test.mjs。**iPad・iPhone での確認待ち**。
 - 人狼を追加（2026-11-06）。七並べ・スピード・UNOに「ルール」ボタンも追加。公開済み。コミット 0cd330e・a76fba7。ルールとCPUは src/games/werewolf.js、画面は src/screens/werewolf.js、テストは tools/werewolf.test.mjs。決めごとは decisions.json の 2026-11-06-werewolf。**iPad・iPhone での確認待ち**（占い師・騎士を引いた遊び方は画面で未確認）。
 - ゲーム選択の一番下に「かぞくの島」への入口を追加（2026-11-10、c97aed0）。別アプリへのリンクで、記録は共有しない。島側に戻るボタンも足した。
+- ゲーム選択の「ほかの あそび」に「ころころ つみき」を追加（2026-11-27）。ボールを転がしてつみき・ドミノ・ピン・つみきの山を倒す3D物理ゲーム、1〜4人で交代。中身は public/korokoro/（index.html 1枚と vendor/ の three.js・cannon-es。外部からは何も読まない）。記録は保存しない。**iPad での確認待ち**。
 
 ## 次にやること
 - iPad で確認：選択画面→各ゲーム→もどる、オセロ・五目・囲碁を終局まで（ふたり／CPU）、囲碁レッスン8本、ダブルタップ拡大が起きないこと、横縦向きで盤がはみ出さないこと。

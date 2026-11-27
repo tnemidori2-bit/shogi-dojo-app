@@ -13,6 +13,8 @@
 | Stockfish | 上のもとになったエンジン | https://github.com/official-stockfish/Stockfish ・ GPL-3.0 |
 | chess.js 1.4.0 | チェスのルール判定 | https://github.com/jhlywa/chess.js ・ BSD-2-Clause |
 | idb-keyval 6.3.0 | ブラウザ内の記録 | MIT |
+| three.js r170（0.170.0） | 「ころころ つみき」の3D表示 | https://github.com/mrdoob/three.js ・ MIT（`public/korokoro/vendor/`。元は npm の `three@0.170.0`） |
+| cannon-es 0.20.0 | 「ころころ つみき」の物理（ボール・つみきの動き） | https://github.com/pmndrs/cannon-es ・ MIT（`public/korokoro/vendor/cannon-es.js`） |
 | チェスの駒の絵 | 文字（♚♛♜♝♞♟）を色分けして表示 | 画像ファイルは使っていない |
 
 ## つくる・テスト
