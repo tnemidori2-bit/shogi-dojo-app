@@ -2,8 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>紙飛行機ラボ</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <style>
 :root{
   /* 方眼ノートに鉛筆と赤ペンで書いた実験ノート。1画面1工程、上に工程の帯 */
@@ -18,7 +19,8 @@ html,body{height:100%;margin:0}
 body{background:var(--note);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.65;
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
   background-size:20px 20px;-webkit-text-size-adjust:100%}
-button{font:inherit;color:inherit;cursor:pointer}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .wrap{max-width:760px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px}
 header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 h1{font-family:var(--display);font-weight:600;font-size:1.7rem;margin:0;letter-spacing:.04em;line-height:1.2}
@@ -53,7 +55,8 @@ p{margin:0}
 .model em{font-style:normal;color:var(--red);font-size:.8rem;font-weight:700;display:block}
 .model small{color:var(--soft);line-height:1.4;display:block}
 .model.free{border-style:dashed}
-canvas{display:block;max-width:100%;touch-action:none}
+canvas{display:block;max-width:100%}
+#cv-fold{touch-action:none}
 .stage{background:var(--sheet);border:1.5px solid var(--ink);border-radius:6px;overflow:hidden;position:relative}
 .stage canvas{width:100%}
 .say{font-family:var(--display);font-size:1.06rem;line-height:1.55}
@@ -811,7 +814,7 @@ function foldUI() {
     $('fold-say').textContent = n ? n + '回折りました。つづけて折るか、半分に折ってしあげに進みます。' : '青い点（角）を指でつまんで、好きな位置まで運ぶと折れます。';
     $('fold-hint').textContent = '左右は自動で同じ形に折ります。角やまん中の線の近くでは、ぴったり合う位置に吸いつきます。うまくいかないときは「見本で作る」へ。';
   }
-  $('btn-auto').hidden = !st; $('btn-sug').hidden = !!st; if (st) closeSug(); $('btn-half').hidden = !!st || (!S.recipe && n === 0); $('btn-undo').disabled = n === 0; $('btn-tosample').hidden = !!S.recipe;
+  $('btn-auto').hidden = !st; $('btn-sug').hidden = !!st; if (st) closeSug(); $('btn-half').hidden = !!st || (!S.recipe && n === 0); $('btn-undo').disabled = n === 0; $('btn-tosample').hidden = !!S.recipe; navSync();
 }
 function commitFold(P, Q, res, text) { closeSug(); S.hist.push({ P, Q, before: S.faces, text: text || null }); S.faces = res.faces; S.half = null; foldUI(); drawFold(); }
 function playAnims(anims, done) {
@@ -829,7 +832,7 @@ function pickVertex(pos) {
 }
 function evPos(e) { const r = $('cv-fold').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 function dragMove(pos) {
-  const D = F.drag, p = paper(), st = curStep(); let Q = F.inv(pos); Q = [Math.max(0, Math.min(p.W, Q[0])), Math.max(0, Math.min(p.H, Q[1]))];
+  const D = F.drag, p = paper(), st = curStep(); if (Math.hypot(pos[0] - D.start[0], pos[1] - D.start[1]) > 12) D.moved = true; let Q = F.inv(pos); Q = [Math.max(0, Math.min(p.W, Q[0])), Math.max(0, Math.min(p.H, Q[1]))];
   if (st) { const tq = D.mirror ? mir(st.Q) : st.Q; if (K.dist(Q, tq) * F.sc < 30) Q = tq; else if (onC(D.P)) Q[0] = p.W / 2; }
   else {
     let hit = null, bd = 16 / F.sc; for (const c of D.cands) { const d = K.dist(c, Q); if (d < bd) { bd = d; hit = c; } }
@@ -843,9 +846,10 @@ function dragMove(pos) {
 function setupFoldInput() {
   const cv = $('cv-fold');
   cv.addEventListener('pointerdown', e => { if (S.busy || S.stage !== 'fold') return; const pos = evPos(e), v = pickVertex(pos); if (!v) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    const st = curStep(); F.drag = { P: v, Q: v, res: null, mirror: st ? K.dist(v, st.P) > 0.5 : false, cands: st ? null : snapCands(S.faces, v) }; closeSug(); dragMove(pos); });
+    const st = curStep(); F.drag = { P: v, Q: v, res: null, start: pos, moved: false, mirror: st ? K.dist(v, st.P) > 0.5 : false, cands: st ? null : snapCands(S.faces, v) }; closeSug(); dragMove(pos); });
   cv.addEventListener('pointermove', e => { if (F.drag) { e.preventDefault(); dragMove(evPos(e)); } });
   const end = () => { const D = F.drag; if (!D) return; F.drag = null; const st = curStep();
+    if (!D.moved) { foldUI(); drawFold(); return; } // 軽くさわっただけでは折らない
     if (st) { const tq = D.mirror ? mir(st.Q) : st.Q; if (D.res && K.dist(D.Q, tq) < 0.01) { const r = K.foldPQ(S.faces, paper().W, st.P, st.Q); commitFold(st.P, st.Q, r, st.text); return; } $('fold-hint').textContent = 'もう少しです。赤い丸を×印の上まで運びます。'; drawFold(); return; }
     if (D.res) commitFold(D.P[0] > paper().W / 2 ? mir(D.P) : D.P, D.P[0] > paper().W / 2 ? mir(D.Q) : D.Q, D.res); else { foldUI(); drawFold(); } };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
@@ -942,8 +946,8 @@ function drawBal(p) {
 /* ---------- 4 飛ばす (3D) ---------- */
 const G = { ready: false, playing: false };
 function init3D() {
-  if (G.ready || !window.THREE) return !!window.THREE; const T3 = THREE, cv = $('cv-fly');
-  G.r = new T3.WebGLRenderer({ canvas: cv, antialias: true }); G.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  if (G.ready) return true; if (!window.THREE) return false; const T3 = THREE, cv = $('cv-fly');
+  try { G.r = new T3.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { G.r = null; return false; } G.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   G.scene = new T3.Scene(); G.scene.background = new T3.Color('#e7f1f6'); G.scene.fog = new T3.Fog('#e7f1f6', 22, 70);
   G.cam = new T3.PerspectiveCamera(42, 1, 0.03, 200);
   G.scene.add(new T3.HemisphereLight(0xffffff, 0xb8c6d2, 0.95)); const dl = new T3.DirectionalLight(0xffffff, 0.45); dl.position.set(-3, 8, 4); G.scene.add(dl);
@@ -969,7 +973,7 @@ function buildPlane() {
   const tri = { 0: [], 1: [] }, edge = [];
   for (const pc of pieces) { const v = pc.v.map(q => [q[0] + ox, q[1] + oy, q[2]]); for (let i = 1; i < v.length - 1; i++) tri[pc.par].push(...v[0], ...v[i], ...v[i + 1]); for (let i = 0; i < v.length; i++) edge.push(...v[i], ...v[(i + 1) % v.length]); }
   [0, 1].forEach(k => { if (!tri[k].length) return; const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(tri[k], 3)); g.computeVertexNormals();
-    G.plane.add(new T3.Mesh(g, new T3.MeshLambertMaterial({ color: ori ? (k ? '#e8553c' : '#ffffff') : (k ? '#f1f4f8' : '#ffffff'), side: T3.DoubleSide, flatShading: true }))); });
+    G.plane.add(new T3.Mesh(g, new T3.MeshLambertMaterial({ color: ori ? (k ? '#e8553c' : '#ffffff') : (k ? '#f1f4f8' : '#ffffff'), side: T3.DoubleSide }))); });
   const eg = new T3.BufferGeometry(); eg.setAttribute('position', new T3.Float32BufferAttribute(edge, 3)); G.plane.add(new T3.LineSegments(eg, new T3.LineBasicMaterial({ color: C.ink, transparent: true, opacity: 0.6 })));
 }
 function pose(s) { G.plane.position.set(s.x, s.y + 0.01, s.z); G.plane.rotation.set(s.phi, -s.psi, s.th); G.shadow.position.set(s.x, 0.002, s.z); const k = Math.max(0.5, 1.6 - s.y * 0.35); G.shadow.scale.set(k, k, k); }
@@ -1000,19 +1004,20 @@ function resetFly() { G.res = null; G.endAt = 0; G.playing = false; if (G.ready)
 function throwIt() {
   if (!G.ready || !S.props || !S.props.ok) return; resetFly(); G.res = K.simulate(S.props, S.th); G.pi = 0; G.tn = 0; G.playing = true; G.tStart = performance.now(); G.look = new THREE.Vector3(0, S.th.height, 0); $('btn-throw').textContent = 'もう一度'; S.flown = true;
 }
-function bestKey() { return 'kami-best:' + S.sheetId + ':' + (S.recipe ? S.recipe.id : 'free'); }
+const isStock = () => !!S.recipe && S.hist.length === S.steps.length; // 見本をそのまま折った機体か
+function bestKey() { return 'kami-best:' + S.sheetId + ':' + (isStock() ? S.recipe.id : 'free'); }
 function showResult() {
   const r = G.res, v = r.verdict; $('res-title').textContent = v.title; const box = $('res-facts'); box.textContent = '';
   fact(box, '飛んだ距離', r.distance.toFixed(1) + ' m'); fact(box, '飛んでいた時間', r.time.toFixed(1) + ' 秒'); fact(box, 'いちばん高い所', r.maxHeight.toFixed(1) + ' m');
   $('res-tip').textContent = v.tips.join(' '); let best = 0; try { best = +localStorage.getItem(bestKey()) || 0; if (r.distance > best) { localStorage.setItem(bestKey(), r.distance.toFixed(2)); } } catch (e) {}
-  $('res-best').textContent = r.distance > best && best > 0 ? '新記録です。これまでの最高は ' + best.toFixed(1) + ' m でした。' : best > 0 ? 'この機体のこれまでの最高は ' + Math.max(best, r.distance).toFixed(1) + ' m です。' : '';
+  $('res-best').textContent = r.distance > best && best > 0 ? '新記録です。これまでの最高は ' + best.toFixed(1) + ' m でした。' : best > 0 ? (isStock() ? 'この見本のこれまでの最高は ' : '自分で折った機体（この紙）のこれまでの最高は ') + Math.max(best, r.distance).toFixed(1) + ' m です。' : '';
   $('result').hidden = false; $('hud').textContent = r.distance.toFixed(1) + ' m　' + r.time.toFixed(1) + ' 秒';
 }
 
 /* ---------- 5 折り図 ---------- */
 function renderPlan() {
   const ol = $('plan'); ol.textContent = ''; const p = paper(), ori = p.id === 'ori';
-  $('plan-title').textContent = '折り図：' + (S.recipe ? S.recipe.name : '自分で開発した機体') + '（' + p.name + '）';
+  $('plan-title').textContent = '折り図：' + (isStock() ? S.recipe.name : S.recipe ? S.recipe.name + 'を改良した機体' : '自分で開発した機体') + '（' + p.name + '）';
   const item = (text, draw) => { const li = document.createElement('li'), cv = document.createElement('canvas'), t = document.createElement('p'); t.textContent = text; li.append(cv, t); ol.append(li); requestAnimationFrame(() => draw(cv)); };
   S.hist.forEach((hst, i) => {
     const sym = Math.abs(hst.P[0] - p.W / 2) > 0.05;
@@ -1032,6 +1037,7 @@ function renderPlan() {
 }
 
 /* ---------- 画面の切りかえ ---------- */
+function navSync() { ['home', 'fold', 'tune', 'fly', 'plan'].forEach(k => { $('nav-' + k).disabled = !canGo(k); }); }
 function canGo(st) { if (st === 'home') return true; if (!S.faces) return false; if (st === 'fold') return true; const done = S.recipe ? S.hist.length >= S.steps.length : S.hist.length > 0; if (!done) return false; if (st === 'fly') return !!(S.props && S.props.ok) || true; return true; }
 function go(st) {
   if (!canGo(st) || S.busy) return; S.stage = st; ['home', 'fold', 'tune', 'fly', 'plan'].forEach(k => { $('s-' + k).hidden = k !== st; const b = $('nav-' + k); if (k === st) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
@@ -1039,9 +1045,9 @@ function go(st) {
   if (st === 'fold') { closeSug(); foldLayout(); foldUI(); drawFold(); }
   if (st === 'tune' || st === 'fly' || st === 'plan') { if (!S.half) ensureHalf(); S.props = K.analyze(S.half, S.wing, S.adj, paper()); }
   if (st === 'tune') tuneUpdate();
-  if (st === 'fly') { if (!S.props.ok) { go('tune'); return; } if (!init3D()) { $('hud').textContent = '3D表示を読みこめませんでした。通信を確かめて開き直してください。'; } else { size3D(); buildPlane(); resetFly(); $('btn-throw').textContent = 'なげる'; } flySync(); }
+  if (st === 'fly') { if (!S.props.ok) { go('tune'); return; } if (!init3D()) { $('hud').textContent = 'この端末では3D表示を使えませんでした。別のブラウザか端末でためしてください。'; $('btn-throw').disabled = true; } else { size3D(); buildPlane(); resetFly(); $('btn-throw').textContent = 'なげる'; } flySync(); }
   if (st === 'plan') renderPlan();
-  ['home', 'fold', 'tune', 'fly', 'plan'].forEach(k => { $('nav-' + k).disabled = !canGo(k); });
+  navSync();
   window.scrollTo(0, 0);
 }
 
@@ -1056,7 +1062,7 @@ function start() {
   $('btn-hv').onclick = () => { S.halfDir = 'valley'; ensureHalf(); tuneUpdate(); }; $('btn-hm').onclick = () => { S.halfDir = 'mountain'; ensureHalf(); tuneUpdate(); };
   $('btn-sug').onclick = openSug; $('btn-sugclose').onclick = () => { closeSug(); drawFold(); }; $('btn-sugapply').onclick = applySug; $('btn-tosug').onclick = () => { go('fold'); openSug(); };
   $('btn-throw').onclick = throwIt; setupFoldInput(); requestAnimationFrame(pulseLoop);
-  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.stage === 'fold') { foldLayout(); drawFold(); } if (S.stage === 'tune') tuneUpdate(); if (S.stage === 'fly') size3D(); if (S.stage === 'home') renderModels(); }, 120); });
+  let rz, lastW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(() => { if (S.stage === 'fold') { foldLayout(); drawFold(); } if (S.stage === 'tune') tuneUpdate(); if (S.stage === 'fly') size3D(); if (S.stage === 'home') renderModels(); }, 120); });
   go('home'); window.__kami = { S, G, F, go, startRecipe, startFree, autoFold, throwIt, makeSuggestions, evalBalance, openSug };
 }
 start();
