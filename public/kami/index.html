@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>紙飛行機ラボ</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<style>
+:root{
+  /* 方眼ノートに鉛筆と赤ペンで書いた実験ノート。1画面1工程、上に工程の帯 */
+  --note:#f2f6f5; --grid:#c4dae8; --grid-bold:#9fc0d6; --sheet:#ffffff; --ink:#232a3b; --soft:#5d6779;
+  --red:#e0452c; --sky:#2f7fd1; --marker:#ffe45c; --good:#1f9d6b; --warn:#c77700;
+  --display:"Klee One","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--note);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.65;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:20px 20px;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wrap{max-width:760px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:600;font-size:1.7rem;margin:0;letter-spacing:.04em;line-height:1.2}
+h1 span{background:linear-gradient(transparent 62%,var(--marker) 62%);padding:0 2px}
+.sub{color:var(--soft);font-size:.86rem}
+h2{font-family:var(--display);font-weight:600;font-size:1.2rem;margin:0;text-wrap:balance}
+h3{font-family:var(--display);font-weight:600;font-size:1.02rem;margin:0}
+p{margin:0}
+.steps{display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.steps button{border:1.5px solid var(--ink);background:var(--sheet);border-radius:999px;padding:3px 12px;font-size:.84rem;font-family:var(--display);font-weight:600}
+.steps button[aria-current="step"]{background:var(--ink);color:#fff}
+.steps button:disabled{border-color:var(--grid-bold);color:#9aa5b5;cursor:default}
+.card{background:var(--sheet);border:1.5px solid var(--ink);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:3px 3px 0 rgba(35,42,59,.14)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1 1 0;min-width:0}
+.btn{border:1.5px solid var(--ink);background:var(--sheet);border-radius:6px;padding:9px 14px;font-weight:700;min-height:44px;white-space:nowrap}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{border-style:dashed;font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.pick:focus-visible,.steps button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.papers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick{border:1.5px solid var(--ink);background:var(--sheet);border-radius:6px;padding:10px;text-align:left;display:flex;gap:10px;align-items:center;min-width:0}
+.pick[aria-pressed="true"]{background:var(--marker)}
+.pick b{font-family:var(--display);font-size:1.05rem;display:block}
+.pick small{color:var(--soft);display:block;line-height:1.35}
+.shape{flex:none;border:1.5px solid var(--ink);background:#fff}
+.shape.a4{width:28px;height:40px}.shape.ori{width:34px;height:34px;background:linear-gradient(135deg,#fff 50%,var(--red) 50%)}
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.model{border:1.5px solid var(--ink);background:var(--sheet);border-radius:6px;padding:10px;text-align:left;display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;min-width:0}
+.model canvas{width:84px;height:96px}
+.model b{font-family:var(--display);font-size:1.08rem;display:block}
+.model em{font-style:normal;color:var(--red);font-size:.8rem;font-weight:700;display:block}
+.model small{color:var(--soft);line-height:1.4;display:block}
+.model.free{border-style:dashed}
+canvas{display:block;max-width:100%}
+#cv-fold{touch-action:none}
+.stage{background:var(--sheet);border:1.5px solid var(--ink);border-radius:6px;overflow:hidden;position:relative}
+.stage canvas{width:100%}
+.say{font-family:var(--display);font-size:1.06rem;line-height:1.55}
+.say i{font-style:normal;background:var(--ink);color:#fff;border-radius:999px;padding:0 9px;margin-right:6px;font-size:.86rem}
+.hint{color:var(--soft);font-size:.86rem}
+.ctl{display:grid;grid-template-columns:1fr;gap:8px}
+.ctl label{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:.92rem;font-weight:500;align-items:baseline}
+.ctl label output{font-family:var(--display);font-weight:600;font-variant-numeric:tabular-nums}
+.ctl label input{grid-column:1/-1;width:100%;accent-color:var(--red);height:30px;margin:0}
+.ctl small{grid-column:1/-1;color:var(--soft);font-size:.8rem;line-height:1.4}
+@media(min-width:620px){.ctl.two{grid-template-columns:1fr 1fr;gap:10px 22px}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.fact{border-left:3px solid var(--sky);padding-left:8px}
+.fact span{display:block;font-size:.76rem;color:var(--soft);line-height:1.3}
+.fact b{font-family:var(--display);font-size:1.12rem;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;border-radius:4px;padding:1px 9px;font-weight:700;font-size:.86rem;color:#fff;background:var(--good)}
+.badge.warn{background:var(--warn)}.badge.bad{background:var(--red)}
+.hud{position:absolute;left:10px;top:8px;font-family:var(--display);font-weight:600;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.82);border:1.5px solid var(--ink);border-radius:6px;padding:2px 10px;pointer-events:none}
+.result h3{font-size:1.25rem}
+.result h3 span{background:linear-gradient(transparent 62%,var(--marker) 62%)}
+.plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;list-style:none;margin:0;padding:0}
+.plan li{border:1.5px solid var(--ink);border-radius:6px;background:var(--sheet);padding:8px;display:flex;flex-direction:column;gap:6px}
+.plan canvas{width:100%;border-bottom:1px dashed var(--grid-bold)}
+.plan p{font-size:.9rem;line-height:1.5}
+.sugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.sug{border:1.5px solid var(--ink);background:var(--sheet);border-radius:6px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sug[aria-pressed="true"]{background:var(--marker)}
+.sug b{font-family:var(--display)}.sug small{color:var(--soft);line-height:1.45}.sug em{font-style:normal;font-weight:700;color:var(--good);font-size:.82rem}
+.note{border-left:4px solid var(--marker);padding:2px 0 2px 10px;font-size:.9rem;color:var(--soft)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><span>紙飛行機ラボ</span></h1>
+    <p class="sub">折って、飛ばして、同じ折り方を本物の紙でためす</p>
+    <a class="btn" href="/" id="back-dojo" style="margin-left:auto;text-decoration:none;min-height:0;padding:5px 12px">もどる</a>
+  </header>
+  <ol class="steps" id="nav">
+    <li><button id="nav-home" data-go="home">1 紙と見本</button></li>
+    <li><button id="nav-fold" data-go="fold">2 折る</button></li>
+    <li><button id="nav-tune" data-go="tune">3 しあげ</button></li>
+    <li><button id="nav-fly" data-go="fly">4 飛ばす</button></li>
+    <li><button id="nav-plan" data-go="plan">5 折り図</button></li>
+  </ol>
+
+  <!-- 1 紙と見本 -->
+  <section id="s-home" class="wrap" style="padding:0">
+    <div class="card">
+      <h2>紙をえらぶ</h2>
+      <div class="papers">
+        <button class="pick" id="paper-a4" aria-pressed="true"><span class="shape a4"></span><span><b>A4用紙</b><small>コピー用紙 210×297mm・約4.2g</small></span></button>
+        <button class="pick" id="paper-ori" aria-pressed="false"><span class="shape ori"></span><span><b>折り紙</b><small>15cmの正方形・約1.4g</small></span></button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>見本をえらぶ</h2>
+      <p class="hint">折り方がわからないときは、ここから始めます。</p>
+      <div class="models" id="models"></div>
+      <p class="hint">見本は一手ずつ案内します。自分の機体がうまく飛ばないときも、いつでも見本にもどれます。</p>
+    </div>
+  </section>
+
+  <!-- 2 折る -->
+  <section id="s-fold" class="wrap" style="padding:0" hidden>
+    <div class="card">
+      <p class="say" id="fold-say"></p>
+      <div class="stage"><canvas id="cv-fold"></canvas></div>
+      <p class="hint" id="fold-hint"></p>
+      <div class="row">
+        <button class="btn main" id="btn-auto">次の一手を自動で折る</button>
+        <button class="btn main" id="btn-half" hidden>半分に折って、しあげへ</button>
+        <button class="btn" id="btn-undo">ひとつもどす</button>
+        <button class="btn" id="btn-sug">折り方の提案を見る</button>
+        <button class="btn ghost" id="btn-tosample">見本で作る</button>
+      </div>
+      <div id="sug-box" class="wrap" style="padding:0;gap:8px" hidden>
+        <h3>前後のバランスを変える折り方</h3>
+        <p class="hint" id="sug-now"></p>
+        <div class="sugs" id="sugs"></div>
+        <div class="row"><button class="btn main" id="btn-sugapply" hidden>この折り方で折る</button><button class="btn" id="btn-sugclose">提案を閉じる</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 しあげ -->
+  <section id="s-tune" class="wrap" style="padding:0" hidden>
+    <div class="card">
+      <h2>翼を折って、しあげる</h2>
+      <p class="hint">横から見た図です。赤い点線で翼を折り下げます。線より上が翼、下が手で持つところ（キール）になります。</p>
+      <div class="stage"><canvas id="cv-tune"></canvas></div>
+      <div class="ctl two">
+        <label for="in-u0">翼の線の高さ（機首側）<output id="out-u0"></output><input id="in-u0" type="range" min="2" max="60" step="1"></label>
+        <label for="in-u1">翼の線の高さ（後ろ側）<output id="out-u1"></output><input id="in-u1" type="range" min="2" max="60" step="1"></label>
+        <label for="in-di">翼の上向き角度<output id="out-di"></output><input id="in-di" type="range" min="-10" max="35" step="1"><small>前から見てYの字にすると、左右に傾きにくくなります。</small></label>
+        <label for="in-el">後ろのふちの反り<output id="out-el"></output><input id="in-el" type="range" min="-4" max="20" step="1"><small>翼の後ろのふちを少し上に曲げると、機首が上がります。</small></label>
+      </div>
+      <div class="row" id="halfdir-row">
+        <span class="hint">半分に折る向き：</span>
+        <button class="btn" id="btn-hv" aria-pressed="true">折った部分を内側に</button>
+        <button class="btn" id="btn-hm" aria-pressed="false">折った部分を外側に</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>機体のデータ　<span id="bal-badge" class="badge"></span></h3>
+      <div class="facts" id="facts"></div>
+      <div class="stage" style="border-style:dashed"><canvas id="cv-bal"></canvas></div>
+      <p class="hint" id="bal-text"></p>
+      <div class="row"><button class="btn main" id="btn-tofly">飛ばしてみる</button><button class="btn" id="btn-tosug">バランスを変える折り方を見る</button><button class="btn" id="btn-backfold">折りにもどる</button></div>
+    </div>
+  </section>
+
+  <!-- 4 飛ばす -->
+  <section id="s-fly" class="wrap" style="padding:0" hidden>
+    <div class="card">
+      <div class="stage"><canvas id="cv-fly"></canvas><div class="hud" id="hud">0.0 m</div></div>
+      <div class="ctl two">
+        <label for="in-sp">投げる速さ<output id="out-sp"></output><input id="in-sp" type="range" min="2" max="12" step="0.5"></label>
+        <label for="in-an">投げる角度<output id="out-an"></output><input id="in-an" type="range" min="-10" max="45" step="1"></label>
+      </div>
+      <div class="row">
+        <button class="btn main grow" id="btn-throw">なげる</button>
+        <button class="btn" id="btn-totune">調整する</button>
+        <button class="btn" id="btn-toplan">折り図を見る</button>
+      </div>
+    </div>
+    <div class="card result" id="result" hidden>
+      <h3><span id="res-title"></span></h3>
+      <div class="facts" id="res-facts"></div>
+      <p id="res-tip"></p>
+      <p class="hint" id="res-best"></p>
+    </div>
+    <p class="note">床のます目は1mです。本物の紙飛行機は、折りのズレや投げ方でも飛び方が変わります。ここでの結果は「どう変えると、どう変わるか」の目安です。</p>
+  </section>
+
+  <!-- 5 折り図 -->
+  <section id="s-plan" class="wrap" style="padding:0" hidden>
+    <div class="card">
+      <h2 id="plan-title">折り図</h2>
+      <p class="hint">この順番で、本物の紙を折ります。赤い点線が折る線、矢印が動かす向きです。数字は紙のふちからの長さ（mm）です。</p>
+      <ol class="plan" id="plan"></ol>
+      <p class="note">ためし方：同じ機体を本物の紙で折り、同じ場所から5回投げて、いちばん遠い記録と平均を画面の結果とくらべます。</p>
+      <div class="row"><button class="btn main" id="btn-planfly">飛ばす画面へ</button></div>
+    </div>
+  </section>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+/* 紙飛行機ラボ: 折る計算・機体の解析・飛行シミュレーション (画面に依存しない部分) */
+(function (root) {
+  'use strict';
+  const TOL = 1e-4, AMIN = 0.05;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const mul = (a, k) => [a[0] * k, a[1] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+  const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+  const len = a => Math.hypot(a[0], a[1]);
+  const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const dist = (a, b) => len(sub(a, b));
+  function area(p) { let s = 0; for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length; s += p[i][0] * p[j][1] - p[j][0] * p[i][1]; } return s / 2; }
+  function centroid(p) { let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } return [x / p.length, y / p.length]; }
+
+  const PAPERS = {
+    a4: { id: 'a4', name: 'A4用紙', W: 210, H: 297, gsm: 67, note: 'コピー用紙 210×297mm' },
+    a4y: { id: 'a4y', name: 'A4用紙（よこ向き）', W: 297, H: 210, gsm: 67, note: 'コピー用紙を横長に置く' },
+    ori: { id: 'ori', name: '折り紙', W: 150, H: 150, gsm: 60, note: '15cmの正方形' }
+  };
+
+  function newSheet(W, H) {
+    const cx = W / 2;
+    const L = [[0, 0], [cx, 0], [cx, H], [0, H]], R = [[cx, 0], [W, 0], [W, H], [cx, H]];
+    return [{ poly: L, src: L.map(p => p.slice()), par: 0 }, { poly: R, src: R.map(p => p.slice()), par: 0 }];
+  }
+
+  function dedupe(poly, src) {
+    const P = [], S = [];
+    for (let i = 0; i < poly.length; i++) {
+      const prev = P.length ? P[P.length - 1] : null;
+      if (prev && dist(prev, poly[i]) < 1e-5) continue;
+      P.push(poly[i]); S.push(src[i]);
+    }
+    if (P.length > 1 && dist(P[0], P[P.length - 1]) < 1e-5) { P.pop(); S.pop(); }
+    return [P, S];
+  }
+
+  function splitFace(f, m, n) {
+    const N = f.poly.length, d = f.poly.map(p => dot(sub(p, m), n));
+    const a = { poly: [], src: [] }, b = { poly: [], src: [] };
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, da = d[i], db = d[j];
+      if (da <= TOL) { a.poly.push(f.poly[i]); a.src.push(f.src[i]); }
+      if (da >= -TOL) { b.poly.push(f.poly[i]); b.src.push(f.src[i]); }
+      if ((da > TOL && db < -TOL) || (da < -TOL && db > TOL)) {
+        const t = da / (da - db), p = lerp(f.poly[i], f.poly[j], t), s = lerp(f.src[i], f.src[j], t);
+        a.poly.push(p); a.src.push(s); b.poly.push(p); b.src.push(s);
+      }
+    }
+    const mk = o => {
+      const [P, S] = dedupe(o.poly, o.src);
+      if (P.length < 3 || Math.abs(area(P)) < AMIN) return null;
+      const r = { poly: P, src: S, par: f.par }; if (f.grp) r.grp = f.grp; return r;
+    };
+    return [mk(a), mk(b)];
+  }
+
+  function clipConvex(subject, clip) {
+    let out = subject; const sgn = area(clip) >= 0 ? 1 : -1;
+    for (let i = 0; i < clip.length && out.length; i++) {
+      const A = clip[i], B = clip[(i + 1) % clip.length], e = sub(B, A), inp = out; out = [];
+      for (let k = 0; k < inp.length; k++) {
+        const P = inp[k], Q = inp[(k + 1) % inp.length];
+        const dp = sgn * cross(e, sub(P, A)), dq = sgn * cross(e, sub(Q, A));
+        if (dp >= 0) out.push(P);
+        if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) out.push(lerp(P, Q, dp / (dp - dq)));
+      }
+    }
+    return out;
+  }
+  const overlapArea = (X, Y) => { const c = clipConvex(X.poly, Y.poly); return c.length < 3 ? 0 : Math.abs(area(c)); };
+
+  /* 2つの面が、元の紙の上でつながっているか（折り線の上のつながりは除く） */
+  function sheetAdjacent(X, Y, m, n) {
+    for (let i = 0; i < X.src.length; i++) {
+      const a = X.src[i], b = X.src[(i + 1) % X.src.length], e = sub(b, a), L = len(e);
+      if (L < 1e-6) continue; const u = [e[0] / L, e[1] / L];
+      for (let k = 0; k < Y.src.length; k++) {
+        const c = Y.src[k], d = Y.src[(k + 1) % Y.src.length];
+        if (Math.abs(cross(u, sub(c, a))) > 1e-3 || Math.abs(cross(u, sub(d, a))) > 1e-3) continue;
+        const t0 = dot(sub(c, a), u), t1 = dot(sub(d, a), u);
+        const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(L, Math.max(t0, t1));
+        if (hi - lo < 0.3) continue;
+        const tm = (lo + hi) / 2 / L, mid = lerp(X.poly[i], X.poly[(i + 1) % X.poly.length], tm);
+        if (dot(sub(mid, m), n) > 0.05) return true;
+      }
+    }
+    return false;
+  }
+
+  const reflectPt = (p, m, n) => { const k = 2 * dot(sub(p, m), n); return [p[0] - k * n[0], p[1] - k * n[1]]; };
+
+  /* 折る: 線(m, 法線n)の n側にある紙を折り返す。P は「つまむ点」。all=true なら全部の層を折る */
+  function fold(faces, m, n, P, all) {
+    const stay = [], cand = [];
+    faces.forEach((f, i) => {
+      const [a, b] = splitFace(f, m, n);
+      if (a) { a.ord = i; stay.push(a); }
+      if (b) { b.ord = i; cand.push(b); }
+    });
+    if (!cand.length) return null;
+    let moving;
+    if (all) moving = cand.slice();
+    else {
+      let seed = null;
+      for (const c of cand) {
+        if (c.poly.some(q => dist(q, P) < 0.8) && (!seed || c.ord > seed.ord)) seed = c;
+      }
+      if (!seed) return null;
+      const M = new Set([seed]); let changed = true;
+      while (changed) {
+        changed = false;
+        for (const X of cand) {
+          if (M.has(X)) continue;
+          for (const Y of M) {
+            if (sheetAdjacent(X, Y, m, n) || (X.ord > Y.ord && overlapArea(X, Y) > 0.5)) { M.add(X); changed = true; break; }
+          }
+        }
+      }
+      moving = cand.filter(c => M.has(c));
+    }
+    const rest = stay.concat(cand.filter(c => moving.indexOf(c) < 0));
+    if (!rest.length) return null;
+    let ma = 0; moving.forEach(f => ma += Math.abs(area(f.poly)));
+    if (ma < 4) return null;
+    rest.sort((a, b) => a.ord - b.ord);
+    const mv = moving.slice().sort((a, b) => b.ord - a.ord);
+    const clean = f => { const r = { poly: f.poly, src: f.src, par: f.par }; if (f.grp) r.grp = f.grp; return r; };
+    const out = rest.map(clean);
+    for (const f of mv) out.push({ poly: f.poly.map(p => reflectPt(p, m, n)), src: f.src, par: 1 - f.par, grp: f.grp });
+    return { faces: out, anim: { still: rest.map(clean), moving: mv.slice().reverse().map(clean), m, n } };
+  }
+
+  /* 点Pを点Qに重ねる折り。sym=true なら左右対称の位置でも同じ折りをする */
+  function foldPQ(faces, W, P, Q) {
+    const cx = W / 2;
+    if (dist(P, Q) < 1.5) return null;
+    const onC = p => Math.abs(p[0] - cx) < 0.05;
+    if (onC(P) && !onC(Q)) return null;
+    const one = (fs, p, q) => { const m = lerp(p, q, 0.5), n = norm(sub(p, q)); return fold(fs, m, n, p, false); };
+    const r1 = one(faces, P, Q); if (!r1) return null;
+    if (onC(P)) return { faces: r1.faces, anims: [r1.anim], P, Q, sym: false };
+    const mp = p => [W - p[0], p[1]];
+    const r2 = one(r1.faces, mp(P), mp(Q)); if (!r2) return null;
+    return { faces: r2.faces, anims: [r1.anim, r2.anim], P, Q, sym: true };
+  }
+
+  /* 中心線で半分に折る。dir='mountain' は裏側へ折る（山折り） */
+  function halfFold(faces, W, dir) {
+    const cx = W / 2; let fs = faces;
+    if (dir === 'mountain') fs = faces.slice().reverse().map(f => ({ poly: f.poly, src: f.src, par: 1 - f.par }));
+    const stay = [], mov = [];
+    fs.forEach((f, i) => {
+      const [a, b] = splitFace(f, [cx, 0], [-1, 0]);
+      if (a) { a.ord = i; a.grp = 'R'; stay.push(a); }
+      if (b) { b.ord = i; b.grp = 'L'; mov.push(b); }
+    });
+    const toUV = p => [Math.abs(p[0] - cx), p[1]];
+    const out = [];
+    stay.forEach(f => out.push({ poly: f.poly.map(toUV), src: f.src, par: f.par, grp: 'R' }));
+    mov.reverse().forEach(f => out.push({ poly: f.poly.map(toUV), src: f.src, par: 1 - f.par, grp: 'L' }));
+    return out;
+  }
+
+  function bounds(faces) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const f of faces) for (const p of f.poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    return { x0, x1, y0, y1 };
+  }
+
+  /* 翼の折り線: 機首側でキールから u0 mm、後ろ側で u1 mm */
+  function wingFrame(half, wing) {
+    const b = bounds(half), A = [wing.u0, b.y0], B = [wing.u1, b.y1];
+    const d = norm(sub(B, A)), n = [d[1], -d[0]];
+    return { A, B, d, n, st: p => [dot(sub(p, A), d), dot(sub(p, A), n)], b };
+  }
+
+  /* 折った形から、重さ・重心・翼の広さなどを求める（1mmのます目で数える） */
+  function analyze(half, wing, adj, paper) {
+    const fr = wingFrame(half, wing), h = 1;
+    const polys = half.map(f => f.poly.map(fr.st));
+    let s0 = 1e9, s1 = -1e9, t0 = 1e9, t1 = -1e9;
+    for (const p of polys) for (const q of p) { s0 = Math.min(s0, q[0]); s1 = Math.max(s1, q[0]); t0 = Math.min(t0, q[1]); t1 = Math.max(t1, q[1]); }
+    const nx = Math.ceil((s1 - s0) / h) + 2, ny = Math.ceil((t1 - t0) / h) + 2;
+    const lay = new Uint8Array(nx * ny);
+    for (const p of polys) {
+      let pt0 = 1e9, pt1 = -1e9; for (const q of p) { pt0 = Math.min(pt0, q[1]); pt1 = Math.max(pt1, q[1]); }
+      const j0 = Math.max(0, Math.floor((pt0 - t0) / h)), j1 = Math.min(ny - 1, Math.ceil((pt1 - t0) / h));
+      for (let j = j0; j <= j1; j++) {
+        const t = t0 + (j + 0.5) * h; let a = 1e9, b = -1e9;
+        for (let i = 0; i < p.length; i++) {
+          const P = p[i], Q = p[(i + 1) % p.length];
+          if ((P[1] <= t && Q[1] > t) || (Q[1] <= t && P[1] > t)) { const s = P[0] + (Q[0] - P[0]) * (t - P[1]) / (Q[1] - P[1]); a = Math.min(a, s); b = Math.max(b, s); }
+        }
+        if (b <= a) continue;
+        const i0 = Math.max(0, Math.ceil((a - s0) / h - 0.5)), i1 = Math.min(nx - 1, Math.floor((b - s0) / h - 0.5));
+        for (let i = i0; i <= i1; i++) lay[j * nx + i]++;
+      }
+    }
+    const G = (adj.dihedral || 0) * Math.PI / 180, sinG = Math.sin(G), cosG = Math.cos(G);
+    const rho = paper.gsm / 1000 * 1e-6 * h * h; // kg per cell-layer
+    let m = 0, ms = 0, my = 0, Ahalf = 0, Akeel = 0, tmax = 0, sumC2 = 0, sumAC = 0, sum50 = 0, lays = 0, wingY = 0;
+    const rows = [], colT = new Float32Array(nx);
+    for (let j = 0; j < ny; j++) {
+      const t = t0 + (j + 0.5) * h; let a = -1, b = -1;
+      for (let i = 0; i < nx; i++) {
+        const L = lay[j * nx + i]; if (!L) continue;
+        if (t > 0 && t + h / 2 > colT[i]) colT[i] = t + h / 2;
+        const s = s0 + (i + 0.5) * h, mm = L * rho, y = t > 0 ? t * sinG : t;
+        m += mm; ms += mm * s; my += mm * y; lays += L;
+        if (a < 0) a = i; b = i;
+        if (t <= 0) Akeel += h * h;
+      }
+      if (a < 0 || t <= 0) continue;
+      const sle = s0 + a * h, c = (b - a + 1) * h;
+      Ahalf += c * h; sumC2 += c * c * h; sumAC += (sle + 0.25 * c) * c * h; sum50 += (sle + 0.5 * c) * c * h; wingY += t * sinG * c * h;
+      tmax = Math.max(tmax, t + h / 2); rows.push({ t, sle, c });
+    }
+    if (Ahalf < 300 || m <= 0) return { ok: false, reason: 'つばさが小さすぎます。翼の折り線をキール（下の折り目）に近づけてください。' };
+    const scg = ms / m, ycg = my / m;
+    let Iyy = 0, x2S = 0;
+    for (let j = 0; j < ny; j++) {
+      const t = t0 + (j + 0.5) * h;
+      for (let i = 0; i < nx; i++) {
+        const L = lay[j * nx + i]; if (!L) continue;
+        const s = s0 + (i + 0.5) * h, y = t > 0 ? t * sinG : t;
+        Iyy += L * rho * ((s - scg) ** 2 + (y - ycg) ** 2);
+      }
+    }
+    for (const r of rows) { // 翼面積の重心まわり2次モーメント
+      const a = r.sle - scg, b = r.sle + r.c - scg; x2S += (b * b * b - a * a * a) / 3 * h;
+    }
+    const mm2 = 1e-6, cbar = sumC2 / Ahalf, sacStrip = sumAC / Ahalf, s50 = sum50 / Ahalf;
+    const S = 2 * Ahalf * cosG * mm2, span = 2 * tmax * cosG * 1e-3;
+    const AR = span * span / S;
+    // 細長い翼では、翼幅が広がっていく部分で揚力が生まれる（細長翼理論）。縦横比に応じて混ぜる
+    let bmax = 0, wsum = 0, wss = 0;
+    for (let i = 0; i < nx; i++) { if (colT[i] > bmax) { const w = colT[i] * colT[i] - bmax * bmax; wsum += w; wss += w * (s0 + (i + 0.5) * h); bmax = colT[i]; } }
+    const sacSl = wsum > 0 ? wss / wsum : sacStrip, wSl = 0.5 / (1 + (AR / 1.5) ** 2);
+    const sac = wSl * sacSl + (1 - wSl) * sacStrip;
+    return {
+      ok: true, paper,
+      mass: m, S, span, AR, cbar: cbar * 1e-3, Skeel: Akeel * mm2,
+      sNose: s0, sTail: s1, length: (s1 - s0) * 1e-3,
+      scg, sac, s50, ycg: ycg * 1e-3, wingY: (wingY / Ahalf) * 1e-3,
+      xcg: (scg - s0) / (s1 - s0), xac: (sac - s0) / (s1 - s0),
+      margin: (sac - scg) / cbar,
+      Iyy: Iyy * mm2, x2S: 2 * x2S * cosG * mm2 * mm2,
+      dihedral: G, elevator: (adj.elevator || 0) * Math.PI / 180,
+      avgLayers: lays / (2 * (Ahalf + Akeel)), tmax, keelDepth: -t0,
+      loading: m * 9.81 / S
+    };
+  }
+
+  /* 空気の力の係数。a=迎え角(rad) */
+  function aero(p, a, V) {
+    const AR = p.AR, CLa = 2 * Math.PI * AR / (2 + Math.sqrt(AR * AR + 4));
+    const as = Math.min(28, Math.max(12, 10 + 10 / AR)) * Math.PI / 180;
+    const aa = Math.abs(a), sig = 1 / (1 + Math.exp(-(aa - as) / (3 * Math.PI / 180)));
+    const Re = Math.max(3000, V * p.cbar / 1.5e-5), Cf = 1.5 * 1.328 / Math.sqrt(Re);
+    const CD0 = 0.015 + 2 * Cf * (1 + 2 * p.Skeel / p.S);
+    const tau = 0.33, k3 = 0.5;
+    const CLlin = CLa * (a - tau * k3 * p.elevator);
+    const CLpost = 0.6 * Math.sin(2 * a);
+    const CL = (1 - sig) * CLlin + sig * CLpost;
+    const CDi = (1 - sig) * CLlin * CLlin / (Math.PI * AR * 0.8) + sig * 1.2 * Math.sin(a) ** 2;
+    const Cm0 = (1 - sig) * 0.474 * k3 * p.elevator; // 後ろのふちの反りによる機首上げ
+    return { CL, CD: CD0 + CDi, CDi, Cm0, sig, CLa, CD0, as };
+  }
+
+  /* 飛行の計算。throw: speed(m/s), angle(度), height(m) */
+  function simulate(p, th, opt) {
+    opt = opt || {};
+    const g = 9.81, rho = 1.2, dt = 1 / 1500, maxT = opt.maxT || 25;
+    const ga0 = th.angle * Math.PI / 180;
+    let x = 0, z = 0, y = th.height, vx = th.speed * Math.cos(ga0), vy = th.speed * Math.sin(ga0);
+    let thp = ga0 + (th.attack || 0) * Math.PI / 180, om = 0, phi = (th.tilt == null ? 3 : th.tilt) * Math.PI / 180, psi = 0;
+    const K = Math.sin(p.dihedral) * Math.cos(p.dihedral) + 0.35 * (p.wingY - p.ycg) / (p.span / 2) - 0.03;
+    const path = []; let t = 0, n = 0, maxY = y, stallT = 0, flips = 0, lastTh = thp, turned = 0, maxPitch = -9, minPitch = 9;
+    const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+    const arm = (p.sac - p.scg) * 1e-3, arm50 = (p.s50 - p.scg) * 1e-3;
+    const deriv = (vx, vy, thp, om) => {
+      const V = Math.max(0.05, Math.hypot(vx, vy)), ga = Math.atan2(vy, vx), a = wrap(thp - ga);
+      const c = aero(p, a, V), q = 0.5 * rho * V * V, L = q * p.S * c.CL, D = q * p.S * c.CD;
+      const cphi = Math.cos(phi);
+      const ax = (-D * Math.cos(ga) - L * cphi * Math.sin(ga)) / p.mass;
+      const ay = (-D * Math.sin(ga) + L * cphi * Math.cos(ga)) / p.mass - g;
+      const CN = c.CL * Math.cos(a) + c.CDi * Math.sin(a);
+      const cp = arm + Math.min(1, 1.5 * Math.abs(Math.sin(a))) * (arm50 - arm); // 迎え角が大きいほど、力の中心は後ろへ動く
+      const Cmq = -(0.6 + 2 * c.CLa * p.x2S / (p.S * p.cbar * p.cbar));
+      const M = q * p.S * (p.cbar * c.Cm0 - CN * cp + p.cbar * Cmq * om * p.cbar / (2 * V));
+      return { ax, ay, al: M / p.Iyy, a, V, L, sig: c.sig, ga };
+    };
+    let last = null;
+    while (t < maxT && y > 0) {
+      const k1 = deriv(vx, vy, thp, om);
+      const k2 = deriv(vx + k1.ax * dt / 2, vy + k1.ay * dt / 2, thp + om * dt / 2, om + k1.al * dt / 2);
+      const k3 = deriv(vx + k2.ax * dt / 2, vy + k2.ay * dt / 2, thp + (om + k1.al * dt / 2) * dt / 2, om + k2.al * dt / 2);
+      const k4 = deriv(vx + k3.ax * dt, vy + k3.ay * dt, thp + (om + k2.al * dt / 2) * dt, om + k3.al * dt);
+      const ax = (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax) / 6, ay = (k1.ay + 2 * k2.ay + 2 * k3.ay + k4.ay) / 6, al = (k1.al + 2 * k2.al + 2 * k3.al + k4.al) / 6;
+      const vh = vx;
+      x += vh * Math.cos(psi) * dt; z += vh * Math.sin(psi) * dt; y += vy * dt;
+      vx += ax * dt; vy += ay * dt; thp += om * dt + 0.5 * al * dt * dt; om += al * dt;
+      if (om > 60) om = 60; if (om < -60) om = -60;
+      // 左右の傾き（かんたんなモデル）
+      phi += (-0.45 * K * k1.V / Math.max(0.05, p.span)) * phi * dt;
+      if (phi > 1.35) phi = 1.35; if (phi < -1.35) phi = -1.35;
+      const dpsi = k1.L * Math.sin(phi) / (p.mass * Math.max(0.5, k1.V)) * dt; psi += dpsi; turned += Math.abs(dpsi);
+      t += dt; n++;
+      if (k1.sig > 0.5) stallT += dt;
+      if (Math.abs(thp - lastTh) >= 2 * Math.PI) { flips++; lastTh = thp; }
+      maxY = Math.max(maxY, y); const pw = wrap(thp); maxPitch = Math.max(maxPitch, pw); minPitch = Math.min(minPitch, pw);
+      if (n % 25 === 0) path.push({ t, x, y: Math.max(0, y), z, th: thp, phi, psi, V: k1.V, a: k1.a });
+      last = k1;
+    }
+    path.push({ t, x, y: 0, z, th: thp, phi, psi, V: last ? last.V : 0, a: last ? last.a : 0 });
+    const distance = Math.hypot(x, z);
+    const res = { path, time: t, distance, forward: x, maxHeight: maxY, stallFrac: stallT / Math.max(t, 1e-6), flips, turned, endPitch: wrap(thp), endGamma: last ? last.ga : 0, endV: last ? last.V : 0, K, landed: y <= 0 };
+    res.verdict = judge(p, th, res);
+    return res;
+  }
+
+  /* 飛び方を言葉にして、次に試すことを提案する */
+  function judge(p, th, r) {
+    const out = { kind: '', title: '', tips: [] };
+    const glide = r.distance / Math.max(0.3, th.height);
+    if (r.flips >= 1) { out.kind = 'tumble'; out.title = 'くるくる回って落ちた'; }
+    else if (r.stallFrac > 0.35) { out.kind = 'stall'; out.title = '機首が上がって失速した'; }
+    else if (r.turned > 1.6) { out.kind = 'spiral'; out.title = '横に傾いて曲がった'; }
+    else if (r.time < 1.3 && r.distance < 5 && glide < 3.5) { out.kind = 'dive'; out.title = '地面につっこんだ'; }
+    else if (r.distance > 12 || r.time > 3.2) { out.kind = 'great'; out.title = 'すーっと、よく飛んだ'; }
+    else { out.kind = 'ok'; out.title = 'まっすぐ飛んだ'; }
+    if (out.kind === 'tumble' || (out.kind === 'stall' && p.margin < 0.03)) out.tips.push('重心が後ろすぎます。先のほうを多く折り重ねて、前を重くしましょう。');
+    if (out.kind === 'stall' && p.margin >= 0.03) out.tips.push(p.elevator > 0.03 ? '後ろのふちの反りを少し弱くしましょう。' : '投げる角度を下げるか、もう少しやさしく投げましょう。');
+    if (out.kind === 'dive') out.tips.push('翼の後ろのふちを、少し上に反らせましょう。機首が上がります。');
+    if (out.kind === 'spiral') out.tips.push('翼の上向き角度を大きくして、前から見てYの字にしましょう。');
+    if (out.kind === 'ok') out.tips.push('後ろのふちの反り、投げる速さと角度を少しずつ変えて、いちばん飛ぶ組み合わせを探しましょう。');
+    if (out.kind === 'great') out.tips.push('この調整を覚えておいて、本物の紙でも同じように折ってみましょう。');
+    return out;
+  }
+
+  /* 3D表示用: 折った面を、翼の線と後ろのふちの線で切り分けて立体の座標にする */
+  function planePieces(half, wing, adj) {
+    const fr = wingFrame(half, wing), G = (adj.dihedral || 0) * Math.PI / 180, E = (adj.elevator || 0) * Math.PI / 180;
+    let sMax = -1e9, sMin = 1e9;
+    const st = half.map(f => f.poly.map(fr.st));
+    for (const p of st) for (const q of p) { sMax = Math.max(sMax, q[0]); sMin = Math.min(sMin, q[0]); }
+    const flap = Math.max(6, 0.045 * (sMax - sMin)), sh = sMax - flap, out = [];
+    const nL = half.filter(f => f.grp === 'L').length, nR = half.length - nL;
+    let iR = 0, iL = 0;
+    half.forEach((f, idx) => {
+      const k = f.grp === 'R' ? iR++ : (nL - 1 - iL++); // 0 = いちばん外側の層
+      const base = { poly: st[idx], src: f.src, par: f.par };
+      const [keel, w] = splitFace(base, [0, 0], [0, 1]);
+      const side = f.grp === 'R' ? 1 : -1, e = 0.00022;
+      const push = (pc, kind) => {
+        if (!pc) return;
+        const v = pc.poly.map(([s, t]) => {
+          let X, Y, Z;
+          if (kind === 'keel') { X = -s; Y = t; Z = side * e * (k + 1) * 1000; }
+          else {
+            let ds = 0, up = 0, ss = s;
+            if (kind === 'flap') { const d = s - sh; ss = sh + d * Math.cos(E); up = d * Math.sin(E); }
+            const lift = e * 1000 * k;
+            X = -ss; Y = t * Math.sin(G) + (up + lift) * Math.cos(G); Z = side * (t * Math.cos(G) - (up + lift) * Math.sin(G) + e * 1000);
+          }
+          return [X / 1000, Y / 1000, Z / 1000];
+        });
+        out.push({ v, par: pc.par, kind, grp: f.grp });
+      };
+      push(keel, 'keel');
+      if (w) { const [fw, fl] = splitFace(w, [sh, 0], [1, 0]); push(fw, 'wing'); push(fl, 'flap'); }
+    });
+    return { pieces: out, sNose: sMin, sTail: sMax };
+  }
+
+  /* ---------- 見本 ---------- */
+  function hesoLockY(W) { // へそ飛行機: 三角の先が、折った角の下から見える位置
+    const cx = W / 2, q = [cx, cx + W / 3];           // 角(0,cx) を重ねる先
+    const P = [0, cx], m = lerp(P, q, 0.5), n = norm(sub(P, q));
+    const a = reflectPt([0, cx], m, n);                // = q
+    // 折った角のふち: q から 左下の折り線の端へ。三角の左ふち y = cx + x との交点
+    const d = [-n[1], n[0]]; const tEdge = (0 - m[0]) / d[0]; const end = add(m, mul(d, tEdge)); // 左ふち x=0 上の点
+    const e = sub(end, a); // a + e*k ; y = cx + x
+    const k = (cx + a[0] - a[1]) / (e[1] - e[0]);
+    return a[1] + e[1] * k;
+  }
+
+  const RECIPES = [
+    {
+      id: 'yari', paper: 'a4', name: 'やり型', kana: 'するどく まっすぐ', trait: '速くて遠くまで飛ぶ。強めに投げる機体。',
+      steps: (W, H) => { const c = W / 2; return [
+        { P: [0, 0], Q: [c, c], text: '上の左右の角を、まん中の線に合わせて三角に折ります。' },
+        { P: [0, c], Q: [c, c * Math.SQRT2], text: 'ななめのふちを、もう一度まん中の線に合わせて折ります。' }]; },
+      half: 'valley', wing: (W, H) => ({ u0: 4, u1: 24 }), adj: { dihedral: 8, elevator: 2 }, throw: { speed: 8, angle: 5 },
+      wingText: '半分に折り、下の折り目から、機首側4mm・後ろ側24mmの線で翼を折り下げます。'
+    },
+    {
+      id: 'heso', paper: 'a4', name: 'へそ型', kana: 'ふんわり 安定', trait: '重心が前にあり、安定してよく飛ぶ定番。',
+      steps: (W, H) => { const c = W / 2, yl = hesoLockY(W); return [
+        { P: [0, 0], Q: [c, c], text: '上の左右の角を、まん中の線に合わせて三角に折ります。' },
+        { P: [c, 0], Q: [c, 2 * c], text: '三角の先を、三角の底の線で下へ折ります。' },
+        { P: [0, c], Q: [c, c + W / 3], text: '上の左右の角を、まん中の線に合わせて折ります。三角の先が下から少し見えます。' },
+        { P: [c, 2 * c], Q: [c, 2 * yl - 2 * c], text: '見えている三角の先を上に折り返して、角をおさえます（これが「へそ」）。' }]; },
+      half: 'mountain', wing: (W, H) => ({ u0: 26, u1: 26 }), adj: { dihedral: 10, elevator: 3 }, throw: { speed: 6, angle: 8 },
+      wingText: 'へそを外側にして半分に折り、下の折り目から26mmの線で翼を折り下げます。'
+    },
+    {
+      id: 'sankaku', paper: 'a4y', name: '三角つばさ型', kana: 'どっしり 安定', trait: '紙を横長に使う広い三角の翼。安定していて、後ろの反りの調整がよく効く。',
+      steps: (W, H) => { const c = W / 2; return [
+        { P: [0, 0], Q: [c, c], text: '紙を横長に置き、上の左右の角を、まん中の線に合わせて三角に折ります。' },
+        { P: [c, 0], Q: [c, 90], text: '三角の先を下へ折ります。先が、上のとがった所から90mm下にくるようにします。' },
+        { P: [c - 45, 45], Q: [c, 90], text: '新しくできた上のふちを、左右ともまん中の線に合わせて折ります。' }]; },
+      half: 'valley', wing: (W, H) => ({ u0: 25, u1: 25 }), adj: { dihedral: 10, elevator: 8 }, throw: { speed: 5.5, angle: 3 },
+      wingText: '半分に折り、下の折り目から25mmの線で翼を折り下げます。'
+    },
+    {
+      id: 'oyari', paper: 'ori', name: 'やり型', kana: 'するどく まっすぐ', trait: '折り紙で作る細い機体。速く飛ぶ。',
+      steps: (W, H) => { const c = W / 2; return [
+        { P: [0, 0], Q: [c, c], text: '上の左右の角を、まん中の線に合わせて三角に折ります。' },
+        { P: [0, c], Q: [c, c * Math.SQRT2], text: 'ななめのふちを、もう一度まん中の線に合わせて折ります。' }]; },
+      half: 'valley', wing: (W, H) => ({ u0: 3, u1: 16 }), adj: { dihedral: 8, elevator: 4 }, throw: { speed: 7, angle: 5 },
+      wingText: '半分に折り、下の折り目から、機首側3mm・後ろ側16mmの線で翼を折り下げます。'
+    },
+    {
+      id: 'oheso', paper: 'ori', name: 'へそ型', kana: 'ふんわり 安定', trait: '折り紙で作る定番。短くて幅の広い翼で、安定して飛ぶ。',
+      steps: (W, H) => { const c = W / 2, yl = hesoLockY(W); return [
+        { P: [0, 0], Q: [c, c], text: '上の左右の角を、まん中の線に合わせて三角に折ります。' },
+        { P: [c, 0], Q: [c, 2 * c], text: '三角の先を、三角の底の線で下へ折ります。先が下のふちにつきます。' },
+        { P: [0, c], Q: [c, c + W / 3], text: '上の左右の角を、まん中の線に合わせて折ります。三角の先が下から少し見えます。' },
+        { P: [c, 2 * c], Q: [c, 2 * yl - 2 * c], text: '見えている三角の先を上に折り返して、角をおさえます（これが「へそ」）。' }]; },
+      half: 'mountain', wing: (W, H) => ({ u0: 15, u1: 15 }), adj: { dihedral: 10, elevator: 4 }, throw: { speed: 5.5, angle: 6 },
+      wingText: 'へそを外側にして半分に折り、下の折り目から15mmの線で翼を折り下げます。'
+    },
+    {
+      id: 'tatami', paper: 'a4', orig: true, name: 'たたみデルタ', kana: 'みじかく 厚く', trait: '紙の上半分をたたみこんだ、短くて厚い三角の翼。計算で見つけた、定番にない形。',
+      steps: (W, H) => { const c = W / 2; return [
+        { P: [c, 0], Q: [c, H / 2], text: '上のふちを、紙の上下のまん中まで下へ折ります（先に上下を半分に折って折り目をつけておくと、まん中がわかります）。' },
+        { P: [0, H / 2], Q: [c, H / 2 + c], text: '折った帯の下の左右の角を、まん中の線に合わせて大きくななめに折ります。帯の下のふちが、まん中の線に重なります。' }]; },
+      half: 'valley', wing: (W, H) => ({ u0: 15, u1: 15 }), adj: { dihedral: 10, elevator: 9 }, throw: { speed: 6.5, angle: 5 },
+      wingText: '半分に折り、下の折り目から15mmの線で翼を折り下げます。'
+    },
+    {
+      id: 'kuchibashi', paper: 'ori', orig: true, name: 'くちばし型', kana: 'だんだん折り', trait: '先を折り下げてから少し折り返す「段折り」で前を重くした形。計算で見つけた、定番にない形。',
+      steps: (W, H) => { const c = W / 2; return [
+        { P: [0, 0], Q: [c, c], text: '上の左右の角を、まん中の線に合わせて三角に折ります。' },
+        { P: [c, 0], Q: [c, c / 2], text: '三角の先を、三角の高さの半分の位置まで下へ折ります。' },
+        { P: [c, c / 2], Q: [c, c * 0.375], text: '折った先を、少しだけ上へ折り返します（先が上のふちの手前まで）。' },
+        { P: [c * 0.75, c / 4], Q: [c, c * 0.4375], text: '上のふちの左右の角を、まん中の線に合わせてななめに折ります。折り線は長く、紙の左右のふちまで届きます。' }]; },
+      half: 'valley', wing: (W, H) => ({ u0: 14, u1: 14 }), adj: { dihedral: 10, elevator: 6 }, throw: { speed: 6.5, angle: 5 },
+      wingText: '半分に折り、下の折り目から14mmの線で翼を折り下げます。'
+    }
+  ];
+
+  function buildRecipe(r) {
+    const paper = PAPERS[r.paper]; let faces = newSheet(paper.W, paper.H); const hist = [];
+    for (const s of r.steps(paper.W, paper.H)) {
+      const f = foldPQ(faces, paper.W, s.P, s.Q); if (!f) return { ok: false, at: hist.length, paper };
+      hist.push({ P: s.P, Q: s.Q, before: faces, text: s.text }); faces = f.faces;
+    }
+    const half = halfFold(faces, paper.W, r.half);
+    return { ok: true, paper, flat: faces, half, hist, wing: r.wing(paper.W, paper.H), adj: Object.assign({}, r.adj) };
+  }
+
+  root.Kami = { PAPERS, RECIPES, newSheet, fold, foldPQ, halfFold, analyze, simulate, aero, planePieces, buildRecipe, bounds, wingFrame, reflectPt, area, dist, lerp, sub, add, mul, dot, norm, centroid, hesoLockY };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+'use strict';
+const K = window.Kami, $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { ink: css('--ink'), red: css('--red'), sky: css('--sky'), grid: css('--grid'), gridB: css('--grid-bold'), marker: css('--marker'), soft: css('--soft') };
+const S = { paperId: 'a4', sheetId: 'a4', recipe: null, steps: [], faces: null, hist: [], stage: 'home', half: null, halfDir: 'valley', wing: { u0: 15, u1: 15 }, adj: { dihedral: 10, elevator: 3 }, th: { speed: 6, angle: 5, height: 1.5 }, props: null, busy: false, flown: false };
+const paper = () => K.PAPERS[S.sheetId];
+const mm = v => Math.round(v * 10) / 10;
+
+/* ---------- 共通: 紙を描く ---------- */
+function faceColor(f, ori) { return ori ? (f.par ? '#e8553c' : '#ffffff') : (f.par ? '#eef2f7' : '#ffffff'); }
+function fitCanvas(cv, cssH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || cv.parentElement.clientWidth || 320;
+  cv.style.height = cssH + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(cssH * dpr);
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { ctx, w, h: cssH };
+}
+function drawFaces(ctx, faces, T, ori, alpha) {
+  ctx.save(); ctx.lineJoin = 'round';
+  for (const f of faces) {
+    ctx.beginPath(); f.poly.forEach((p, i) => { const q = T(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+    ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.shadowColor = 'rgba(35,42,59,.22)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1.5;
+    ctx.fillStyle = f.color || faceColor(f, ori); ctx.fill();
+    ctx.shadowColor = 'transparent'; ctx.strokeStyle = 'rgba(35,42,59,.7)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+}
+function gridBg(ctx, w, h) {
+  ctx.fillStyle = '#fbfdfc'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = 'rgba(159,192,214,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = 0.5; x < w; x += 20) { ctx.moveTo(x, 0); ctx.lineTo(x, h); } for (let y = 0.5; y < h; y += 20) { ctx.moveTo(0, y); ctx.lineTo(w, y); } ctx.stroke();
+}
+function arrow(ctx, a, b, color) {
+  const d = K.sub(b, a), L = Math.hypot(d[0], d[1]); if (L < 6) return; const u = [d[0] / L, d[1] / L], n = [-u[1], u[0]];
+  const mid = [(a[0] + b[0]) / 2 + n[0] * L * 0.18, (a[1] + b[1]) / 2 + n[1] * L * 0.18];
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(mid[0], mid[1], b[0], b[1]); ctx.stroke();
+  const t = K.norm(K.sub(b, mid)), s = 9; ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] - t[0] * s - t[1] * s * .55, b[1] - t[1] * s + t[0] * s * .55); ctx.lineTo(b[0] - t[0] * s + t[1] * s * .55, b[1] - t[1] * s - t[0] * s * .55); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function foldLine(ctx, P, Q, T, bb) { // P→Q の折り線を紙の範囲いっぱいに描く
+  const m = K.lerp(P, Q, .5), n = K.norm(K.sub(P, Q)), d = [-n[1], n[0]], R = Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0);
+  const a = T(K.add(m, K.mul(d, -R))), b = T(K.add(m, K.mul(d, R)));
+  ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = C.red; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
+}
+const mir = p => [paper().W - p[0], p[1]];
+const onC = p => Math.abs(p[0] - paper().W / 2) < 0.05;
+
+/* ---------- 1 紙と見本 ---------- */
+function built(r) { if (!r._b) r._b = K.buildRecipe(r); return r._b; }
+function renderModels() {
+  const box = $('models'); box.textContent = '';
+  const list = K.RECIPES.filter(r => r.paper.slice(0, 2) === (S.paperId === 'a4' ? 'a4' : 'or'));
+  list.forEach(r => {
+    const b = document.createElement('button'); b.className = 'model'; b.id = 'model-' + r.id;
+    const cv = document.createElement('canvas'); const t = document.createElement('span');
+    const nm = document.createElement('b'); nm.textContent = r.name; const em = document.createElement('em'); em.textContent = (r.orig ? 'ラボのオリジナル・' : '') + r.kana; const sm = document.createElement('small'); sm.textContent = r.trait;
+    t.append(nm, em, sm); b.append(cv, t); box.append(b);
+    b.onclick = () => startRecipe(r);
+    requestAnimationFrame(() => { const B = built(r); if (!B.ok) return; const { ctx, w, h } = fitCanvas(cv, 96); const bb = K.bounds(B.flat), sc = Math.min((w - 10) / (bb.x1 - bb.x0), (h - 10) / (bb.y1 - bb.y0));
+      const ox = (w - (bb.x1 - bb.x0) * sc) / 2, oy = (h - (bb.y1 - bb.y0) * sc) / 2; drawFaces(ctx, B.flat, p => [ox + (p[0] - bb.x0) * sc, oy + (p[1] - bb.y0) * sc], r.paper === 'ori'); });
+  });
+  const f = document.createElement('button'); f.className = 'model free'; f.id = 'model-free';
+  const sp = document.createElement('span'); sp.style.cssText = 'font-family:var(--display);font-size:2.2rem;text-align:center'; sp.textContent = '？';
+  const t = document.createElement('span'); const nm = document.createElement('b'); nm.textContent = '自分で開発する'; const em = document.createElement('em'); em.textContent = 'じゆうに折る'; const sm = document.createElement('small'); sm.textContent = '角をつまんで好きな位置に折り、自分だけの機体を作る。';
+  t.append(nm, em, sm); f.append(sp, t); box.append(f); f.onclick = startFree;
+}
+function setPaper(id) { S.paperId = id; $('paper-a4').setAttribute('aria-pressed', id === 'a4'); $('paper-ori').setAttribute('aria-pressed', id === 'ori'); renderModels(); }
+function startRecipe(r) {
+  S.recipe = r; S.sheetId = r.paper; S.steps = r.steps(paper().W, paper().H); S.faces = K.newSheet(paper().W, paper().H); S.hist = [];
+  S.halfDir = r.half; S.wing = r.wing(paper().W, paper().H); S.adj = Object.assign({}, r.adj); S.th = Object.assign({ height: 1.5 }, r.throw); S.half = null; S.flown = false; go('fold');
+}
+function startFree() {
+  S.recipe = null; S.sheetId = S.paperId; S.steps = []; S.faces = K.newSheet(paper().W, paper().H); S.hist = [];
+  S.halfDir = 'valley'; const k = paper().W / 210; S.wing = { u0: Math.round(18 * k), u1: Math.round(18 * k) }; S.adj = { dihedral: 10, elevator: 3 }; S.th = { speed: 6, angle: 5, height: 1.5 }; S.half = null; S.flown = false; go('fold');
+}
+
+/* ---------- 2 折る ---------- */
+const F = { T: null, inv: null, sc: 1, drag: null, pulse: 0, anim: null };
+function foldLayout() {
+  const cv = $('cv-fold'), p = paper(), w = cv.clientWidth || 320, pad = 22;
+  const cssH = Math.round(Math.min(w * p.H / p.W, Math.max(260, window.innerHeight * 0.56)));
+  const g = fitCanvas(cv, cssH), sc = Math.min((g.w - 2 * pad) / p.W, (g.h - 2 * pad) / p.H), ox = (g.w - p.W * sc) / 2, oy = (g.h - p.H * sc) / 2;
+  F.sc = sc; F.T = q => [ox + q[0] * sc, oy + q[1] * sc]; F.inv = q => [(q[0] - ox) / sc, (q[1] - oy) / sc]; F.g = g;
+}
+const curStep = () => S.recipe && S.hist.length < S.steps.length ? S.steps[S.hist.length] : null;
+function uniqVerts(faces) { const out = []; for (const f of faces) for (const p of f.poly) if (!out.some(q => K.dist(p, q) < 0.5)) out.push(p); return out; }
+function snapCands(faces, P) {
+  const p = paper(), cx = p.W / 2, out = [], put = q => { if (q[0] < -0.5 || q[0] > p.W + 0.5 || q[1] < -0.5 || q[1] > p.H + 0.5) return; if (K.dist(q, P) < 2) return; if (!out.some(o => K.dist(o, q) < 0.5)) out.push(q); };
+  uniqVerts(faces).forEach(put);
+  for (const f of faces) f.poly.forEach((v, i) => {
+    if (K.dist(v, P) > 0.5) return; const N = f.poly.length;
+    for (const A of [f.poly[(i + 1) % N], f.poly[(i + N - 1) % N]]) {
+      const L = K.dist(P, A), dirs = []; if (Math.abs(A[0] - cx) < 0.05) dirs.push([0, 1], [0, -1]);
+      for (const g of faces) g.poly.forEach((w, k) => { if (K.dist(w, A) > 0.5) return; const M = g.poly.length; for (const B of [g.poly[(k + 1) % M], g.poly[(k + M - 1) % M]]) { const d = K.sub(B, A); if (Math.hypot(d[0], d[1]) > 1) dirs.push(K.norm(d)); } });
+      dirs.forEach(d => put(K.add(A, K.mul(d, L))));
+    }
+  });
+  return out;
+}
+function drawFold() {
+  if (S.stage !== 'fold') return; const { ctx, w, h } = F.g, p = paper(), T = F.T, ori = p.id === 'ori', bb = { x0: 0, y0: 0, x1: p.W, y1: p.H };
+  ctx.clearRect(0, 0, w, h); gridBg(ctx, w, h);
+  // 紙のもとの大きさ（うすい枠）とまん中の線
+  ctx.save(); ctx.setLineDash([3, 4]); ctx.strokeStyle = C.gridB; const a = T([0, 0]), b = T([p.W, p.H]); ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.restore();
+  if (F.anim) {
+    const A = F.anim, k = 1 - Math.cos(Math.PI * A.t);
+    drawFaces(ctx, A.still, T, ori);
+    const mv = A.moving.map(f => ({ par: A.t > .5 ? 1 - f.par : f.par, poly: f.poly.map(q => { const d = K.dot(K.sub(q, A.m), A.n); return [q[0] - k * d * A.n[0], q[1] - k * d * A.n[1]]; }) }));
+    drawFaces(ctx, A.t > .5 ? mv.slice().reverse() : mv, T, ori);
+  } else if (F.drag && F.drag.res) { drawFaces(ctx, F.drag.res.faces, T, ori); foldLine(ctx, F.drag.P, F.drag.Q, T, bb); if (F.drag.res.sym) foldLine(ctx, mir(F.drag.P), mir(F.drag.Q), T, bb); }
+  else drawFaces(ctx, S.faces, T, ori);
+  const c0 = T([p.W / 2, 0]), c1 = T([p.W / 2, p.H]); ctx.save(); ctx.setLineDash([2, 5]); ctx.strokeStyle = 'rgba(47,127,209,.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(c0[0], c0[1] - 8); ctx.lineTo(c1[0], c1[1] + 8); ctx.stroke(); ctx.restore();
+  if (F.anim) return;
+  const st = curStep() || (F.sug ? { P: F.sug.P, Q: F.sug.Q } : null);
+  if (st && !F.drag) {
+    foldLine(ctx, st.P, st.Q, T, bb); const sym = !onC(st.P); if (sym) foldLine(ctx, mir(st.P), mir(st.Q), T, bb);
+    const pts = sym ? [[st.P, st.Q], [mir(st.P), mir(st.Q)]] : [[st.P, st.Q]];
+    pts.forEach(([P, Q]) => { const a = T(P), b = T(Q); arrow(ctx, a, b, C.red);
+      ctx.save(); ctx.strokeStyle = C.red; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(a[0], a[1], 9 + 4 * Math.sin(F.pulse), 0, 7); ctx.stroke(); ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(a[0], a[1], 4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(b[0] - 7, b[1] - 7); ctx.lineTo(b[0] + 7, b[1] + 7); ctx.moveTo(b[0] + 7, b[1] - 7); ctx.lineTo(b[0] - 7, b[1] + 7); ctx.stroke(); ctx.restore(); });
+  } else if (!F.drag) {
+    ctx.save(); ctx.fillStyle = C.sky; uniqVerts(S.faces).forEach(v => { const q = T(v); ctx.beginPath(); ctx.arc(q[0], q[1], 4.5, 0, 7); ctx.fill(); }); ctx.restore();
+  }
+  if (F.drag) {
+    const q = T(F.drag.Q); ctx.save(); ctx.fillStyle = F.drag.res ? C.red : '#999'; ctx.beginPath(); ctx.arc(q[0], q[1], 7, 0, 7); ctx.fill();
+    if (F.drag.cands) { ctx.fillStyle = 'rgba(224,69,44,.35)'; F.drag.cands.forEach(c => { const s = T(c); ctx.beginPath(); ctx.arc(s[0], s[1], 4, 0, 7); ctx.fill(); }); }
+    ctx.restore();
+  }
+}
+function foldUI() {
+  const st = curStep(), n = S.hist.length;
+  if (S.recipe) {
+    if (st) { $('fold-say').innerHTML = ''; const i = document.createElement('i'); i.textContent = (n + 1) + ' / ' + S.steps.length; $('fold-say').append(i, st.text); $('fold-hint').textContent = '赤い丸を指でつまんで、×印まで運びます。むずかしいときは「次の一手を自動で折る」を押します。'; }
+    else { $('fold-say').textContent = S.recipe.name + 'の下ごしらえができました。次は半分に折って、翼を作ります。'; $('fold-hint').textContent = 'このまま進むか、青い点（角）をつまんでさらに折り、自分なりに改良できます。「折り方の提案を見る」で、バランスを変える折り方が出ます。'; }
+  } else {
+    $('fold-say').textContent = n ? n + '回折りました。つづけて折るか、半分に折ってしあげに進みます。' : '青い点（角）を指でつまんで、好きな位置まで運ぶと折れます。';
+    $('fold-hint').textContent = '左右は自動で同じ形に折ります。角やまん中の線の近くでは、ぴったり合う位置に吸いつきます。うまくいかないときは「見本で作る」へ。';
+  }
+  $('btn-auto').hidden = !st; $('btn-sug').hidden = !!st; if (st) closeSug(); $('btn-half').hidden = !!st || (!S.recipe && n === 0); $('btn-undo').disabled = n === 0; $('btn-tosample').hidden = !!S.recipe; navSync();
+}
+function commitFold(P, Q, res, text) { closeSug(); S.hist.push({ P, Q, before: S.faces, text: text || null }); S.faces = res.faces; S.half = null; foldUI(); drawFold(); }
+function playAnims(anims, done) {
+  let i = 0; S.busy = true;
+  const next = () => { if (i >= anims.length) { F.anim = null; S.busy = false; done(); return; } const A = anims[i++]; const t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 480;
+    const tick = now => { const t = Math.min(1, (now - t0) / dur); F.anim = Object.assign({ t }, A); drawFold(); if (t < 1) requestAnimationFrame(tick); else next(); }; requestAnimationFrame(tick); };
+  next();
+}
+function autoFold() { const st = curStep(); if (!st || S.busy) return; const r = K.foldPQ(S.faces, paper().W, st.P, st.Q); if (!r) return; playAnims(r.anims, () => commitFold(st.P, st.Q, r, st.text)); }
+function pickVertex(pos) {
+  const st = curStep(); let best = null, bd = 34;
+  const list = st ? (onC(st.P) ? [st.P] : [st.P, mir(st.P)]) : uniqVerts(S.faces);
+  for (const v of list) { const q = F.T(v), d = Math.hypot(q[0] - pos[0], q[1] - pos[1]); if (d < bd) { bd = d; best = v; } }
+  return best;
+}
+function evPos(e) { const r = $('cv-fold').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function dragMove(pos) {
+  const D = F.drag, p = paper(), st = curStep(); if (Math.hypot(pos[0] - D.start[0], pos[1] - D.start[1]) > 12) D.moved = true; let Q = F.inv(pos); Q = [Math.max(0, Math.min(p.W, Q[0])), Math.max(0, Math.min(p.H, Q[1]))];
+  if (st) { const tq = D.mirror ? mir(st.Q) : st.Q; if (K.dist(Q, tq) * F.sc < 30) Q = tq; else if (onC(D.P)) Q[0] = p.W / 2; }
+  else {
+    let hit = null, bd = 16 / F.sc; for (const c of D.cands) { const d = K.dist(c, Q); if (d < bd) { bd = d; hit = c; } }
+    if (hit) Q = hit.slice(); else { Q = [Math.round(Q[0] / 5) * 5, Math.round(Q[1] / 5) * 5]; if (Math.abs(Q[0] - p.W / 2) * F.sc < 12) Q[0] = p.W / 2; }
+    if (onC(D.P)) Q[0] = p.W / 2;
+  }
+  D.Q = Q; D.res = K.foldPQ(S.faces, p.W, D.P, Q);
+  if (!st) $('fold-hint').textContent = D.res ? '運ぶ先：左のふちから ' + mm(Q[0]) + 'mm、上のふちから ' + mm(Q[1]) + 'mm' : 'ここには折れません。少しずらしてみましょう。';
+  drawFold();
+}
+function setupFoldInput() {
+  const cv = $('cv-fold');
+  cv.addEventListener('pointerdown', e => { if (S.busy || S.stage !== 'fold') return; const pos = evPos(e), v = pickVertex(pos); if (!v) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    const st = curStep(); F.drag = { P: v, Q: v, res: null, start: pos, moved: false, mirror: st ? K.dist(v, st.P) > 0.5 : false, cands: st ? null : snapCands(S.faces, v) }; closeSug(); dragMove(pos); });
+  cv.addEventListener('pointermove', e => { if (F.drag) { e.preventDefault(); dragMove(evPos(e)); } });
+  const end = () => { const D = F.drag; if (!D) return; F.drag = null; const st = curStep();
+    if (!D.moved) { foldUI(); drawFold(); return; } // 軽くさわっただけでは折らない
+    if (st) { const tq = D.mirror ? mir(st.Q) : st.Q; if (D.res && K.dist(D.Q, tq) < 0.01) { const r = K.foldPQ(S.faces, paper().W, st.P, st.Q); commitFold(st.P, st.Q, r, st.text); return; } $('fold-hint').textContent = 'もう少しです。赤い丸を×印の上まで運びます。'; drawFold(); return; }
+    if (D.res) commitFold(D.P[0] > paper().W / 2 ? mir(D.P) : D.P, D.P[0] > paper().W / 2 ? mir(D.Q) : D.Q, D.res); else { foldUI(); drawFold(); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+}
+function pulseLoop() { F.pulse += 0.09; if (S.stage === 'fold' && (curStep() || F.sug) && !F.drag && !F.anim) drawFold(); requestAnimationFrame(pulseLoop); }
+
+/* ---------- 折り方の提案: 重心と「空気の力の中心」の前後関係を変える折りを探す ---------- */
+function evalBalance(faces) { const half = K.halfFold(faces, paper().W, S.halfDir), b = K.bounds(half), maxU = Math.max(8, Math.floor(b.x1 - 6)); return K.analyze(half, { u0: Math.min(S.wing.u0, maxU), u1: Math.min(S.wing.u1, maxU) }, S.adj, paper()); }
+function makeSuggestions() {
+  const p = paper(), cx = p.W / 2, base = evalBalance(S.faces), all = []; let count = 0;
+  const vs = uniqVerts(S.faces), r5 = v => Math.round(v / 5) * 5;
+  for (const P of vs.filter(v => v[0] <= cx + 0.05)) {
+    let Qs = [];
+    if (onC(P)) { for (const f of [0.07, 0.12, 0.18, 0.25, 0.33]) Qs.push([cx, r5(P[1] + p.H * f)], [cx, r5(P[1] - p.H * f)]); vs.filter(v => onC(v) && K.dist(v, P) > 3).forEach(v => Qs.push(v)); }
+    else Qs = snapCands(S.faces, P).filter(q => onC(q));
+    for (const Q of Qs) {
+      if (Q[1] < 0 || Q[1] > p.H || count > 160) continue; count++;
+      const res = K.foldPQ(S.faces, p.W, P, Q); if (!res) continue; const a = evalBalance(res.faces); if (!a.ok) continue;
+      if (a.S < 0.45 * (base.ok ? base.S : a.S)) continue; // 翼が半分以下になる折りは出さない
+      all.push({ P, Q, res, props: a, d: base.ok ? a.margin - base.margin : 0, fit: Math.abs(a.margin - 0.05) });
+    }
+  }
+  const pick = [], add = it => { if (it && !pick.some(o => Math.abs(o.props.margin - it.props.margin) < 0.012 && Math.abs(o.props.S - it.props.S) < 2e-4)) pick.push(it); };
+  const fw = all.filter(o => o.d > 0.012), bk = all.filter(o => o.d < -0.012);
+  const byFit = (a, b) => a.fit - b.fit;
+  fw.sort(byFit); bk.sort(byFit); add(fw[0]); add(bk[0]); add(fw.slice().sort((a, b) => b.d - a.d)[0]); add(fw[1]); add(bk.slice().sort((a, b) => a.d - b.d)[0]);
+  const nowFit = base.ok ? Math.abs(base.margin - 0.05) : 9; let best = null; pick.forEach(o => { if (balance(o.props).cls === '' && o.fit < nowFit - 0.01 && (!best || o.fit < best.fit)) best = o; }); if (best) best.best = true;
+  return { base, list: pick.slice(0, 4) };
+}
+function sugName(o) { const p = paper(); if (onC(o.P)) return o.Q[1] > o.P[1] ? (o.P[1] < p.H / 2 ? '先を下へ折る' : '後ろのふちを前へ折る') : '折った先を上へ折り返す'; return (o.P[1] < p.H * 0.6 ? '左右の角を、まん中の線へ折る' : '後ろの左右の角を、まん中の線へ折る') + '（上から' + mm(o.P[1]) + 'mmの角を、上から' + mm(o.Q[1]) + 'mmへ）'; }
+function openSug() {
+  if (curStep() || S.busy) return; const { base, list } = makeSuggestions(); F.sugList = list; F.sug = null; $('sug-box').hidden = false; $('btn-sugapply').hidden = true;
+  $('sug-now').textContent = (base.ok ? '今の形：' + balance(base).label + '。' : '') + (list.length ? '押すと、図に折る線と矢印が出ます。重心が前に動くほど安定し、後ろに動くほど機首が上がりやすくなります。' : 'この形から、バランスを変えられる折り方が見つかりませんでした。「ひとつもどす」で前の形にもどすか、しあげ画面で翼の線を変えてみましょう。');
+  const box = $('sugs'); box.textContent = '';
+  list.forEach((o, i) => { const b = document.createElement('button'); b.className = 'sug'; b.id = 'sug-' + i; b.setAttribute('aria-pressed', 'false');
+    const t = document.createElement('b'); t.textContent = sugName(o); const s = document.createElement('small'), pc = Math.abs(o.d * 100);
+    s.textContent = '重心が' + (o.d > 0 ? '前' : '後ろ') + 'へ動く（翼の長さの' + (pc < 10 ? pc.toFixed(1) : pc.toFixed(0)) + '%ぶん）。折ったあと：' + balance(o.props).label + '、翼の広さ ' + (o.props.S * 1e4).toFixed(0) + 'cm²';
+    b.append(t); if (o.best) { const e = document.createElement('em'); e.textContent = 'おすすめ：バランスがいちばん良くなる'; b.append(e); } b.append(s);
+    b.onclick = () => { F.sug = o; box.querySelectorAll('.sug').forEach(x => x.setAttribute('aria-pressed', x === b)); $('btn-sugapply').hidden = false; drawFold(); $('cv-fold').scrollIntoView({ block: 'center', behavior: 'smooth' }); }; box.append(b); });
+  drawFold();
+}
+function closeSug() { F.sug = null; F.sugList = null; if ($('sug-box')) { $('sug-box').hidden = true; } }
+function applySug() { const o = F.sug; if (!o || S.busy) return; const r = K.foldPQ(S.faces, paper().W, o.P, o.Q); if (!r) return; F.sug = null; $('sug-box').hidden = true; playAnims(r.anims, () => commitFold(o.P, o.Q, r)); }
+
+/* ---------- 3 しあげ ---------- */
+function ensureHalf() { S.half = K.halfFold(S.faces, paper().W, S.halfDir); const b = K.bounds(S.half), maxU = Math.max(8, Math.floor(b.x1 - 6)); ['in-u0', 'in-u1'].forEach(id => $(id).max = maxU); S.wing.u0 = Math.min(S.wing.u0, maxU); S.wing.u1 = Math.min(S.wing.u1, maxU); }
+function tuneSync() {
+  $('in-u0').value = S.wing.u0; $('in-u1').value = S.wing.u1; $('in-di').value = S.adj.dihedral; $('in-el').value = S.adj.elevator;
+  $('out-u0').textContent = S.wing.u0 + ' mm'; $('out-u1').textContent = S.wing.u1 + ' mm'; $('out-di').textContent = S.adj.dihedral + '°'; $('out-el').textContent = S.adj.elevator + '°';
+  $('btn-hv').setAttribute('aria-pressed', S.halfDir === 'valley'); $('btn-hm').setAttribute('aria-pressed', S.halfDir === 'mountain');
+  $('btn-hv').style.background = S.halfDir === 'valley' ? C.marker : ''; $('btn-hm').style.background = S.halfDir === 'mountain' ? C.marker : '';
+}
+function drawTune() {
+  if (S.stage !== 'tune' || !S.half) return; const cv = $('cv-tune'), b = K.bounds(S.half), Lv = b.y1 - b.y0, Lu = b.x1 - b.x0, w0 = cv.clientWidth || 320, pad = 26;
+  const sc = Math.min((w0 - 2 * pad) / Lv, 260 / Lu), cssH = Math.round(Lu * sc + 2 * pad + 8), { ctx, w, h } = fitCanvas(cv, cssH);
+  const ox = (w - Lv * sc) / 2, base = h - pad, T = p => [ox + (p[1] - b.y0) * sc, base - p[0] * sc];
+  gridBg(ctx, w, h);
+  const fr = K.wingFrame(S.half, S.wing);
+  drawFaces(ctx, S.half.map(f => ({ poly: f.poly, par: f.par })), T, paper().id === 'ori');
+  // 翼になる部分を青くぬる
+  ctx.save(); ctx.globalAlpha = .16; ctx.fillStyle = C.sky; for (const f of S.half) { const pts = f.poly.filter(() => true); ctx.beginPath(); let any = false; const cl = clipAbove(pts, fr); if (cl.length > 2) { cl.forEach((p, i) => { const q = T(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.fill(); } } ctx.restore();
+  const A = T(fr.A), B = T(fr.B); ctx.save(); ctx.setLineDash([8, 5]); ctx.strokeStyle = C.red; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = C.red; [A, B].forEach(q => { ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 7); ctx.fill(); });
+  ctx.font = '600 13px ' + css('--display'); ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.fillText('機首', T([0, b.y0])[0] - 4, base + 18); ctx.textAlign = 'right'; ctx.fillText('後ろ', T([0, b.y1])[0] + 4, base + 18);
+  ctx.textAlign = 'center'; ctx.fillStyle = C.sky; ctx.fillText('翼', (A[0] + B[0]) / 2 + 30, Math.min(A[1], B[1]) - 14 > 14 ? (A[1] + B[1]) / 2 - 18 : 14);
+  ctx.fillStyle = C.soft; ctx.fillText('キール', (A[0] + B[0]) / 2, base - 4); ctx.restore();
+}
+function clipAbove(poly, fr) { const out = []; for (let i = 0; i < poly.length; i++) { const P = poly[i], Q = poly[(i + 1) % poly.length], dp = fr.st(P)[1], dq = fr.st(Q)[1]; if (dp >= 0) out.push(P); if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) out.push(K.lerp(P, Q, dp / (dp - dq))); } return out; }
+function balance(p) {
+  if (p.margin > 0.14) return { cls: 'warn', label: '前が重い', text: '重心が前に寄っています。安定しますが、機首が下がりやすいので、後ろのふちの反りを強めにします。' };
+  if (p.margin < -0.03) return { cls: 'bad', label: '後ろが重い', text: '重心が後ろに寄っています。機首が上がって失速しやすい形です。先を多く折り重ねるか、翼の線を変えてみましょう。' };
+  return { cls: '', label: 'バランス良好', text: '重心が、翼が空気から力を受ける中心のすぐ近くにあります。まっすぐ飛びやすい形です。' };
+}
+function fact(box, label, val) { const d = document.createElement('div'); d.className = 'fact'; const s = document.createElement('span'); s.textContent = label; const b = document.createElement('b'); b.textContent = val; d.append(s, b); box.append(d); }
+function tuneUpdate() {
+  tuneSync(); S.props = K.analyze(S.half, S.wing, S.adj, paper()); const p = S.props, box = $('facts'); box.textContent = ''; drawTune();
+  if (!p.ok) { $('bal-badge').className = 'badge bad'; $('bal-badge').textContent = '翼がありません'; $('bal-text').textContent = p.reason; $('btn-tofly').disabled = true; drawBal(null); return; }
+  $('btn-tofly').disabled = false;
+  fact(box, '重さ', (p.mass * 1000).toFixed(1) + ' g'); fact(box, '翼の広さ', (p.S * 1e4).toFixed(0) + ' cm²'); fact(box, '翼のはば', (p.span * 100).toFixed(1) + ' cm'); fact(box, '長さ', (p.length * 100).toFixed(1) + ' cm'); fact(box, '重心の位置', '前から ' + (p.xcg * 100).toFixed(0) + '%');
+  const bl = balance(p); $('bal-badge').className = 'badge ' + bl.cls; $('bal-badge').textContent = bl.label; $('bal-text').textContent = bl.text; drawBal(p);
+}
+function drawBal(p) {
+  const cv = $('cv-bal'), { ctx, w, h } = fitCanvas(cv, 86); ctx.clearRect(0, 0, w, h); if (!p) return;
+  const x0 = 46, x1 = w - 46, y = 34, X = f => x0 + (x1 - x0) * f; ctx.font = '600 12px ' + css('--display');
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+  const L = p.sTail - p.sNose, g0 = (p.sac - 0.14 * p.cbar * 1000 - p.sNose) / L, g1 = (p.sac + 0.03 * p.cbar * 1000 - p.sNose) / L;
+  ctx.fillStyle = 'rgba(31,157,107,.25)'; ctx.fillRect(X(Math.max(0, g0)), y - 9, X(Math.min(1, g1)) - X(Math.max(0, g0)), 18);
+  ctx.fillStyle = C.ink; ctx.textAlign = 'right'; ctx.fillText('機首', x0 - 8, y + 4); ctx.textAlign = 'left'; ctx.fillText('後ろ', x1 + 8, y + 4);
+  const xa = X(p.xac); ctx.fillStyle = C.sky; ctx.beginPath(); ctx.moveTo(xa, y - 3); ctx.lineTo(xa - 7, y - 16); ctx.lineTo(xa + 7, y - 16); ctx.closePath(); ctx.fill(); ctx.textAlign = 'center'; ctx.fillText('空気の力の中心', Math.min(w - 52, Math.max(52, xa)), y - 21);
+  const xc = X(p.xcg); ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(xc, y, 6.5, 0, 7); ctx.fill(); ctx.fillText('重心', xc, y + 24);
+  ctx.fillStyle = C.soft; ctx.font = '500 11px ' + css('--body'); ctx.fillText('緑の範囲に重心（赤い丸）があると、まっすぐ飛びやすい', w / 2, h - 8);
+}
+
+/* ---------- 4 飛ばす (3D) ---------- */
+const G = { ready: false, playing: false };
+function init3D() {
+  if (G.ready) return true; if (!window.THREE) return false; const T3 = THREE, cv = $('cv-fly');
+  try { G.r = new T3.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { G.r = null; return false; } G.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  G.scene = new T3.Scene(); G.scene.background = new T3.Color('#e7f1f6'); G.scene.fog = new T3.Fog('#e7f1f6', 22, 70);
+  G.cam = new T3.PerspectiveCamera(42, 1, 0.03, 200);
+  G.scene.add(new T3.HemisphereLight(0xffffff, 0xb8c6d2, 0.95)); const dl = new T3.DirectionalLight(0xffffff, 0.45); dl.position.set(-3, 8, 4); G.scene.add(dl);
+  const gm = new T3.Mesh(new T3.PlaneGeometry(400, 400), new T3.MeshBasicMaterial({ color: '#f8fbfa' })); gm.rotation.x = -Math.PI / 2; gm.position.y = -0.002; G.scene.add(gm);
+  const lines = (step, col, op) => { const pts = []; for (let i = -40; i <= 120; i += step) { pts.push(i, 0, -40, i, 0, 40); } for (let k = -40; k <= 40; k += step) { pts.push(-40, 0, k, 120, 0, k); }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(pts, 3)); const l = new T3.LineSegments(g, new T3.LineBasicMaterial({ color: col, transparent: true, opacity: op })); G.scene.add(l); };
+  lines(1, '#9fc0d6', 0.55); lines(5, '#5f8fb0', 0.9);
+  for (let d = 5; d <= 60; d += 5) { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.font = '600 40px sans-serif'; x.fillStyle = '#2f5f86'; x.textAlign = 'center'; x.fillText(d + 'm', 64, 46);
+    const sp = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), transparent: true })); sp.scale.set(1.1, 0.55, 1); sp.position.set(d, 0.3, -1.6); G.scene.add(sp); }
+  // 投げる人の目印（高さ1.5mの棒）
+  const post = new T3.Mesh(new T3.CylinderGeometry(0.006, 0.006, 1.5, 8), new T3.MeshBasicMaterial({ color: C.ink })); post.position.set(-0.7, 0.75, -0.5); G.scene.add(post);
+  const sl = new T3.Mesh(new T3.PlaneGeometry(0.06, 6), new T3.MeshBasicMaterial({ color: C.red })); sl.rotation.x = -Math.PI / 2; sl.position.set(0, 0.001, 0); G.scene.add(sl);
+  G.shadow = new T3.Mesh(new T3.CircleGeometry(0.09, 20), new T3.MeshBasicMaterial({ color: '#232a3b', transparent: true, opacity: 0.22 })); G.shadow.rotation.x = -Math.PI / 2; G.scene.add(G.shadow);
+  G.flag = new T3.Mesh(new T3.ConeGeometry(0.07, 0.3, 4), new T3.MeshBasicMaterial({ color: C.red })); G.flag.rotation.x = Math.PI; G.flag.visible = false; G.scene.add(G.flag);
+  G.trailGeo = new T3.BufferGeometry(); G.trailGeo.setAttribute('position', new T3.Float32BufferAttribute(new Float32Array(3 * 1600), 3)); G.trail = new T3.Line(G.trailGeo, new T3.LineBasicMaterial({ color: C.red })); G.trail.frustumCulled = false; G.scene.add(G.trail);
+  G.plane = new T3.Group(); G.plane.rotation.order = 'YZX'; G.scene.add(G.plane);
+  G.ready = true; G.t0 = performance.now(); requestAnimationFrame(loop3D); return true;
+}
+function size3D() { if (!G.ready) return; const cv = $('cv-fly'), w = cv.parentElement.clientWidth, h = Math.round(Math.min(w * 0.72, Math.max(240, window.innerHeight * 0.5))); G.r.setSize(w, h, false); cv.style.height = h + 'px'; G.cam.aspect = w / h; G.cam.updateProjectionMatrix(); }
+function buildPlane() {
+  const T3 = THREE, p = S.props; while (G.plane.children.length) { const c = G.plane.children.pop(); c.geometry.dispose(); }
+  const { pieces } = K.planePieces(S.half, S.wing, S.adj), ori = paper().id === 'ori', ox = p.scg / 1000, oy = -p.ycg;
+  const tri = { 0: [], 1: [] }, edge = [];
+  for (const pc of pieces) { const v = pc.v.map(q => [q[0] + ox, q[1] + oy, q[2]]); for (let i = 1; i < v.length - 1; i++) tri[pc.par].push(...v[0], ...v[i], ...v[i + 1]); for (let i = 0; i < v.length; i++) edge.push(...v[i], ...v[(i + 1) % v.length]); }
+  [0, 1].forEach(k => { if (!tri[k].length) return; const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(tri[k], 3)); g.computeVertexNormals();
+    G.plane.add(new T3.Mesh(g, new T3.MeshLambertMaterial({ color: ori ? (k ? '#e8553c' : '#ffffff') : (k ? '#f1f4f8' : '#ffffff'), side: T3.DoubleSide }))); });
+  const eg = new T3.BufferGeometry(); eg.setAttribute('position', new T3.Float32BufferAttribute(edge, 3)); G.plane.add(new T3.LineSegments(eg, new T3.LineBasicMaterial({ color: C.ink, transparent: true, opacity: 0.6 })));
+}
+function pose(s) { G.plane.position.set(s.x, s.y + 0.01, s.z); G.plane.rotation.set(s.phi, -s.psi, s.th); G.shadow.position.set(s.x, 0.002, s.z); const k = Math.max(0.5, 1.6 - s.y * 0.35); G.shadow.scale.set(k, k, k); }
+function idlePose() { const a = S.th.angle * Math.PI / 180; pose({ x: 0, y: S.th.height, z: 0, th: a, phi: 0, psi: 0 }); }
+function loop3D(now) {
+  requestAnimationFrame(loop3D); if (S.stage !== 'fly' || !G.ready) return;
+  const T3 = THREE, cam = G.cam;
+  if (G.playing) {
+    const t = (now - G.tStart) / 1000, path = G.res.path; let i = G.pi; while (i < path.length - 2 && path[i + 1].t < t) i++; G.pi = i;
+    const a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1, L = k => a[k] + (b[k] - a[k]) * f;
+    const s = { x: L('x'), y: L('y'), z: L('z'), th: L('th'), phi: L('phi'), psi: L('psi') }; pose(s);
+    const n = Math.min(1599, i + 1), arr = G.trailGeo.attributes.position.array; for (let k = G.tn; k <= n && k < path.length; k++) { arr[3 * k] = path[k].x; arr[3 * k + 1] = path[k].y + 0.01; arr[3 * k + 2] = path[k].z; } G.tn = n; G.trailGeo.setDrawRange(0, n); G.trailGeo.attributes.position.needsUpdate = true;
+    $('hud').textContent = Math.hypot(s.x, s.z).toFixed(1) + ' m　' + Math.min(t, G.res.time).toFixed(1) + ' 秒';
+    const tgt = new T3.Vector3(s.x + 0.15, Math.max(0.15, s.y), s.z), want = new T3.Vector3(s.x - 0.75, Math.max(0.5, s.y + 0.32), s.z + 1.15); cam.position.lerp(want, 0.5); G.look.lerp(tgt, 0.6); cam.lookAt(G.look);
+    if (t >= G.res.time) { G.playing = false; G.endAt = now; const e = path[path.length - 1]; G.flag.position.set(e.x, 0.15, e.z); G.flag.visible = true; showResult(); }
+  } else if (G.res && G.endAt) {
+    const e = G.res.path[G.res.path.length - 1], k = Math.min(1, (now - G.endAt) / 1400), cx = e.x / 2, cz = e.z / 2, span = Math.max(4, Math.hypot(e.x, e.z)), hmax = G.res.maxHeight;
+    const want = new T3.Vector3(cx, Math.max(1.4, hmax * 0.7), cz + span * 0.75 + 2.2), tgt = new T3.Vector3(cx, hmax * 0.4, cz);
+    cam.position.lerp(want, 0.05 + 0.05 * k); G.look.lerp(tgt, 0.08); cam.lookAt(G.look);
+  } else {
+    const ang = (now - G.t0) / 3800; idlePose(); const want = new T3.Vector3(Math.cos(ang) * 0.42 + 0.02, S.th.height + 0.2, Math.sin(ang) * 0.42);
+    cam.position.copy(want); if (!G.look) G.look = new T3.Vector3(); G.look.set(0, S.th.height, 0); cam.lookAt(G.look);
+  }
+  G.r.render(G.scene, cam);
+}
+function flySync() { $('in-sp').value = S.th.speed; $('in-an').value = S.th.angle; $('out-sp').textContent = (+S.th.speed).toFixed(1) + ' m/秒（' + (S.th.speed < 4.5 ? 'やさしく' : S.th.speed < 8 ? 'ふつう' : '強く') + '）'; $('out-an').textContent = S.th.angle + '°' + (S.th.angle > 3 ? '（上向き）' : S.th.angle < -3 ? '（下向き）' : '（水平）'); }
+function resetFly() { G.res = null; G.endAt = 0; G.playing = false; if (G.ready) { G.flag.visible = false; G.trailGeo.setDrawRange(0, 0); G.t0 = performance.now(); } $('result').hidden = true; $('hud').textContent = '投げる前'; }
+function throwIt() {
+  if (!G.ready || !S.props || !S.props.ok) return; resetFly(); G.res = K.simulate(S.props, S.th); G.pi = 0; G.tn = 0; G.playing = true; G.tStart = performance.now(); G.look = new THREE.Vector3(0, S.th.height, 0); $('btn-throw').textContent = 'もう一度'; S.flown = true;
+}
+const isStock = () => !!S.recipe && S.hist.length === S.steps.length; // 見本をそのまま折った機体か
+function bestKey() { return 'kami-best:' + S.sheetId + ':' + (isStock() ? S.recipe.id : 'free'); }
+function showResult() {
+  const r = G.res, v = r.verdict; $('res-title').textContent = v.title; const box = $('res-facts'); box.textContent = '';
+  fact(box, '飛んだ距離', r.distance.toFixed(1) + ' m'); fact(box, '飛んでいた時間', r.time.toFixed(1) + ' 秒'); fact(box, 'いちばん高い所', r.maxHeight.toFixed(1) + ' m');
+  $('res-tip').textContent = v.tips.join(' '); let best = 0; try { best = +localStorage.getItem(bestKey()) || 0; if (r.distance > best) { localStorage.setItem(bestKey(), r.distance.toFixed(2)); } } catch (e) {}
+  $('res-best').textContent = r.distance > best && best > 0 ? '新記録です。これまでの最高は ' + best.toFixed(1) + ' m でした。' : best > 0 ? (isStock() ? 'この見本のこれまでの最高は ' : '自分で折った機体（この紙）のこれまでの最高は ') + Math.max(best, r.distance).toFixed(1) + ' m です。' : '';
+  $('result').hidden = false; $('hud').textContent = r.distance.toFixed(1) + ' m　' + r.time.toFixed(1) + ' 秒';
+}
+
+/* ---------- 5 折り図 ---------- */
+function renderPlan() {
+  const ol = $('plan'); ol.textContent = ''; const p = paper(), ori = p.id === 'ori';
+  $('plan-title').textContent = '折り図：' + (isStock() ? S.recipe.name : S.recipe ? S.recipe.name + 'を改良した機体' : '自分で開発した機体') + '（' + p.name + '）';
+  const item = (text, draw) => { const li = document.createElement('li'), cv = document.createElement('canvas'), t = document.createElement('p'); t.textContent = text; li.append(cv, t); ol.append(li); requestAnimationFrame(() => draw(cv)); };
+  S.hist.forEach((hst, i) => {
+    const sym = Math.abs(hst.P[0] - p.W / 2) > 0.05;
+    const txt = (i + 1) + '．' + (hst.text || ('左のふちから' + mm(hst.P[0]) + 'mm・上から' + mm(hst.P[1]) + 'mmの角を、左から' + mm(hst.Q[0]) + 'mm・上から' + mm(hst.Q[1]) + 'mmの位置に重ねて折ります。' + (sym ? '右側も同じように折ります。' : '')));
+    item(txt, cv => { const w0 = cv.clientWidth || 200, sc = Math.min((w0 - 20) / p.W, 170 / p.H), { ctx, w, h } = fitCanvas(cv, Math.round(p.H * sc + 20)), ox = (w - p.W * sc) / 2, T = q => [ox + q[0] * sc, 10 + q[1] * sc], bb = { x0: 0, y0: 0, x1: p.W, y1: p.H };
+      drawFaces(ctx, hst.before, T, ori); foldLine(ctx, hst.P, hst.Q, T, bb); arrow(ctx, T(hst.P), T(hst.Q), C.red); if (sym) { foldLine(ctx, mir(hst.P), mir(hst.Q), T, bb); arrow(ctx, T(mir(hst.P)), T(mir(hst.Q)), C.red); } });
+  });
+  const n = S.hist.length;
+  item((n + 1) + '．まん中の線で半分に折ります。' + (S.halfDir === 'mountain' ? '折った部分が外側になるように、裏へ折ります。' : '折った部分が内側になるように折ります。'), cv => { const w0 = cv.clientWidth || 200, sc = Math.min((w0 - 20) / p.W, 170 / p.H), { ctx, w } = fitCanvas(cv, Math.round(p.H * sc + 20)), ox = (w - p.W * sc) / 2, T = q => [ox + q[0] * sc, 10 + q[1] * sc];
+    drawFaces(ctx, S.faces, T, ori); ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = C.red; ctx.lineWidth = 2; const a = T([p.W / 2, 0]), b = T([p.W / 2, p.H]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore(); arrow(ctx, T([p.W * 0.12, p.H * 0.6]), T([p.W * 0.88, p.H * 0.6]), C.red); });
+  if (!S.half) ensureHalf();
+  item((n + 2) + '．翼を左右とも折り下げます。折る線は、下の折り目から機首側' + S.wing.u0 + 'mm・後ろ側' + S.wing.u1 + 'mmです。', cv => { const b = K.bounds(S.half), Lv = b.y1 - b.y0, Lu = b.x1 - b.x0, w0 = cv.clientWidth || 200, sc = Math.min((w0 - 20) / Lv, 150 / Lu), { ctx, w, h } = fitCanvas(cv, Math.round(Lu * sc + 24)), ox = (w - Lv * sc) / 2, T = q => [ox + (q[1] - b.y0) * sc, h - 12 - q[0] * sc];
+    drawFaces(ctx, S.half, T, ori); const fr = K.wingFrame(S.half, S.wing), A = T(fr.A), B = T(fr.B); ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = C.red; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.restore(); });
+  item((n + 3) + '．しあげ。翼を前から見て上向きに' + S.adj.dihedral + '°開きます。翼の後ろのふちを' + (S.adj.elevator >= 0 ? '上に' : '下に') + (Math.abs(S.adj.elevator) <= 3 ? 'ごくわずかに' : Math.abs(S.adj.elevator) <= 8 ? '少し' : 'はっきりと') + '反らせます（画面の設定は' + Math.abs(S.adj.elevator) + '°。指で軽くしごいて曲げます）。', cv => { const { ctx, w, h } = fitCanvas(cv, 110), cx = w / 2, cy = 78, L = Math.min(70, w / 2 - 16), g = S.adj.dihedral * Math.PI / 180;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - L * Math.cos(g), cy - L * Math.sin(g)); ctx.lineTo(cx, cy); ctx.lineTo(cx + L * Math.cos(g), cy - L * Math.sin(g)); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + 24); ctx.stroke();
+    ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.strokeStyle = C.soft; ctx.beginPath(); ctx.moveTo(cx - L, cy); ctx.lineTo(cx + L, cy); ctx.stroke(); ctx.fillStyle = C.soft; ctx.font = '500 12px ' + css('--body'); ctx.textAlign = 'center'; ctx.fillText('前から見た形', cx, 16); });
+}
+
+/* ---------- 画面の切りかえ ---------- */
+function navSync() { ['home', 'fold', 'tune', 'fly', 'plan'].forEach(k => { $('nav-' + k).disabled = !canGo(k); }); }
+function canGo(st) { if (st === 'home') return true; if (!S.faces) return false; if (st === 'fold') return true; const done = S.recipe ? S.hist.length >= S.steps.length : S.hist.length > 0; if (!done) return false; if (st === 'fly') return !!(S.props && S.props.ok) || true; return true; }
+function go(st) {
+  if (!canGo(st) || S.busy) return; S.stage = st; ['home', 'fold', 'tune', 'fly', 'plan'].forEach(k => { $('s-' + k).hidden = k !== st; const b = $('nav-' + k); if (k === st) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+  if (st === 'home') renderModels();
+  if (st === 'fold') { closeSug(); foldLayout(); foldUI(); drawFold(); }
+  if (st === 'tune' || st === 'fly' || st === 'plan') { if (!S.half) ensureHalf(); S.props = K.analyze(S.half, S.wing, S.adj, paper()); }
+  if (st === 'tune') tuneUpdate();
+  if (st === 'fly') { if (!S.props.ok) { go('tune'); return; } if (!init3D()) { $('hud').textContent = 'この端末では3D表示を使えませんでした。別のブラウザか端末でためしてください。'; $('btn-throw').disabled = true; } else { size3D(); buildPlane(); resetFly(); $('btn-throw').textContent = 'なげる'; } flySync(); }
+  if (st === 'plan') renderPlan();
+  navSync();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 起動 ---------- */
+function start() {
+  document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.go));
+  $('paper-a4').onclick = () => setPaper('a4'); $('paper-ori').onclick = () => setPaper('ori');
+  $('btn-auto').onclick = autoFold; $('btn-undo').onclick = () => { if (S.busy || !S.hist.length) return; closeSug(); const h = S.hist.pop(); S.faces = h.before; S.half = null; foldUI(); drawFold(); };
+  $('btn-half').onclick = () => go('tune'); $('btn-tosample').onclick = () => go('home'); $('btn-backfold').onclick = () => go('fold'); $('btn-tofly').onclick = () => go('fly'); $('btn-totune').onclick = () => go('tune'); $('btn-toplan').onclick = () => go('plan'); $('btn-planfly').onclick = () => go('fly');
+  const bind = (id, obj, key) => $(id).addEventListener('input', e => { obj()[key] = +e.target.value; if (S.stage === 'tune') tuneUpdate(); else { flySync(); if (!G.playing) resetFly(); } });
+  bind('in-u0', () => S.wing, 'u0'); bind('in-u1', () => S.wing, 'u1'); bind('in-di', () => S.adj, 'dihedral'); bind('in-el', () => S.adj, 'elevator'); bind('in-sp', () => S.th, 'speed'); bind('in-an', () => S.th, 'angle');
+  $('btn-hv').onclick = () => { S.halfDir = 'valley'; ensureHalf(); tuneUpdate(); }; $('btn-hm').onclick = () => { S.halfDir = 'mountain'; ensureHalf(); tuneUpdate(); };
+  $('btn-sug').onclick = openSug; $('btn-sugclose').onclick = () => { closeSug(); drawFold(); }; $('btn-sugapply').onclick = applySug; $('btn-tosug').onclick = () => { go('fold'); openSug(); };
+  $('btn-throw').onclick = throwIt; setupFoldInput(); requestAnimationFrame(pulseLoop);
+  let rz, lastW = window.innerWidth; window.addEventListener('resize', () => { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rz); rz = setTimeout(() => { if (S.stage === 'fold') { foldLayout(); drawFold(); } if (S.stage === 'tune') tuneUpdate(); if (S.stage === 'fly') size3D(); if (S.stage === 'home') renderModels(); }, 120); });
+  go('home'); window.__kami = { S, G, F, go, startRecipe, startFree, autoFold, throwIt, makeSuggestions, evalBalance, openSug };
+}
+start();
+})();
+</script>
+</body>
+</html>
